@@ -19,7 +19,11 @@ bun run test        # vitest in packages/convex and apps/extension
 bun run build       # next build and wxt build
 ```
 
-Both use the committed generated files. See
+[`mise.toml`](mise.toml) pins Bun and Node; `mise install` installs them. CI
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same three
+commands on every push.
+
+All three use the committed generated files. See
 [SETUP.md](SETUP.md#regenerate-generated-code) for the regeneration command.
 
 The extension build writes `apps/extension/.output/chrome-mv3`, which you can
