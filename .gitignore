@@ -1,6 +1,8 @@
 node_modules
 dist
 .wrangler
+.output
+.wxt
 .dev.vars
 .env
 .env.*

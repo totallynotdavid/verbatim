@@ -29,19 +29,33 @@ Lesson analysis needs Replicate to reach the Worker, so it does not finish on
 
 ## Scripts
 
-| Command                    | Does                                                                   |
-| -------------------------- | ---------------------------------------------------------------------- |
-| `bun run dev`              | The site and the Worker on `http://localhost:5173`.                    |
-| `bun run build`            | Builds the SPA into `dist/client` and the Worker into `dist/verbatim`. |
-| `bun run preview`          | Serves the build locally.                                              |
-| `bun run db:generate`      | Writes a migration in `drizzle/` from `src/worker/db/schema.ts`.       |
-| `bun run db:migrate:local` | Applies migrations to the local D1.                                    |
-| `bun run types`            | Regenerates `worker-configuration.d.ts` from `wrangler.jsonc`.         |
-| `bun run format`           | Formats code and Markdown with oxfmt.                                  |
-| `bun run lint`             | oxlint, with warnings as errors.                                       |
-| `bun run typecheck`        | `bun run types`, then tsc for the Worker and for the site.             |
-| `bun run test`             | The Worker tests.                                                      |
-| `bun run check`            | format check, lint, typecheck, test and build. CI runs this.           |
+| Command                    | Does                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| `bun run dev`              | The site and the Worker on `http://localhost:5173`.                           |
+| `bun run build`            | Builds the SPA into `dist/client` and the Worker into `dist/verbatim`.        |
+| `bun run preview`          | Serves the build locally.                                                     |
+| `bun run db:generate`      | Writes a migration in `drizzle/` from `src/worker/db/schema.ts`.              |
+| `bun run db:migrate:local` | Applies migrations to the local D1.                                           |
+| `bun run types`            | Regenerates `worker-configuration.d.ts` from `wrangler.jsonc`.                |
+| `bun run format`           | Formats code and Markdown with oxfmt.                                         |
+| `bun run lint`             | oxlint, with warnings as errors.                                              |
+| `bun run typecheck`        | `bun run types`, then tsc for the Worker, the site and the extension.         |
+| `bun run test`             | The Worker tests and the extension tests.                                     |
+| `bun run extension:dev`    | Runs the extension in a Chrome that WXT opens, rebuilding on change.          |
+| `bun run extension:build`  | Builds the extension into `.output/chrome-mv3`.                               |
+| `bun run check`            | format check, lint, typecheck, test, build and extension build. CI runs this. |
+
+## The extension against a local site
+
+The extension talks to `https://verbatim.rising.sh` unless built with
+`WXT_WEB_ORIGIN` ([capture.md](capture.md#configuration)). For the local site:
+
+```sh
+WXT_WEB_ORIGIN=http://localhost:5173 bun run extension:build
+```
+
+Load `.output/chrome-mv3` as an unpacked extension in `chrome://extensions`,
+then open `http://localhost:5173/connect`.
 
 ## Changing the schema
 
@@ -51,10 +65,12 @@ migration by hand.
 
 ## Tests
 
-The tests in `test/` run inside workerd through `@cloudflare/vitest-plugin`,
-against a real local D1, R2 and Queue. Each test starts from an empty database
-and a fixed clock ([`test/setup.ts`](../test/setup.ts)). Replicate,
-OpenPronounce and Google are the only fakes: tests stub `fetch` for them.
+The Worker tests in `test/` run inside workerd through
+`@cloudflare/vitest-plugin`, against a real local D1, R2 and Queue. Each test
+starts from an empty database and a fixed clock
+([`test/setup.ts`](../test/setup.ts)). Replicate, OpenPronounce and Google are
+the only fakes: tests stub `fetch` for them.
 
 Jobs go to a queue nothing consumes, so a test runs each job through the queue
-handler itself ([`vitest.config.ts`](../vitest.config.ts)).
+handler itself ([`vitest.config.ts`](../vitest.config.ts)). The extension tests
+in `test/extension/` run in happy-dom.

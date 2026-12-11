@@ -20,10 +20,10 @@ bun run dev
 
 ## What you see
 
-After a lesson, `/dashboard` lists it with its date, length, note count and
-status. Open it and click a line to hear that sentence. Select words in the line
-to attach a note. The note is underlined in its type's colour and joins the
-student's study queue.
+After a lesson, the site's home page lists it with its date, length, note count
+and status. Open it and click a line's time to hear that sentence. Select words
+in the line to attach a note. The note is marked in its type's colour and joins
+the student's study queue.
 
 The student's **Review** page then shows one card at a time: the flagged line,
 the note, the original clip, and a recorder for a retry. When a pronunciation

@@ -1,32 +1,35 @@
 # The study loop
 
 Every note a tutor or student writes becomes a card in the student's review
-queue. `/dashboard/review` shows one due card at a time. `/dashboard/trends`
-aggregates the pair's lessons. Both people can open both pages, and the queue is
-the student's either way. Neither page needs the extension.
+queue. `/review` shows one due card at a time. `/trends` aggregates the pair's
+lessons. Both people can open both pages, and the queue is the student's either
+way. Neither page needs the extension.
 
 ## Reviewing a card
 
-A card shows the flagged line (with the underlined word range, if the note had
-one), the note, the original clip on the left, and the student's own retries on
-the right.
+A card shows the note's type, the lesson it came from and who wrote it, the
+flagged line with the marked word range if the note had one, and the note
+([`Queue.tsx`](../src/web/pages/Queue.tsx)).
 
 1. **Play original** plays the clip from that card's lesson recording, with the
-   same 250 ms padding as the transcript viewer. `space` replays it.
-2. On a **pronunciation** or **filler** card, **Record a retry** opens the
-   browser's microphone prompt the first time. Record, press **Stop**, listen to
-   the preview, then **Keep this take** or **Discard**. The other four note
-   types show the original clip and no recorder.
-3. Kept takes are listed under **Your retry**. Click a take to hear it and the
-   original to compare. Both people can hear a take. Only the person who
-   recorded it can delete it.
-4. Grade the card with **Again**, **Hard**, **Good** or **Easy**, or the keys
-   `1` to `4`. The card leaves today's queue and returns when its next review is
-   due. The header counts `n of m done today`.
-5. When the queue is empty the page says so and when the next card is due.
+   same 250 ms padding as the transcript. `space` plays it again.
+2. On a **pronunciation** or **filler** card, the **Say it again** section
+   offers **Record a take**. The first take opens the browser's microphone
+   prompt. While recording, the button reads `Stop · m:ss`. After it stops,
+   listen to the preview, then **Keep take** or **Discard**. The other four note
+   types show no recorder.
+3. Kept takes are listed under the recorder. Both people can play a take. Only
+   the person who recorded it can delete it.
+4. Under "How well can you say it now?", grade the card with **Again**,
+   **Hard**, **Good** or **Easy**, or the keys `1` to `4`. The card leaves
+   today's queue and returns when its next review is due. The header counts
+   `n of m done today`.
+5. When the queue is empty the page says "All done for today", or "Nothing to
+   review" if nothing was graded, and when the next card is due.
 
-The shortcuts are ignored on inputs, textareas, buttons and the take preview's
-own controls.
+The shortcuts are ignored while typing in a field or a select, when a modifier
+key is held, and for `space` or `Enter` on a focused button
+([`useKeys.ts`](../src/web/lib/useKeys.ts)).
 
 ## Scheduling
 
@@ -41,8 +44,7 @@ own controls.
   card starts at 2.5.
 - `dueAt` is the review time plus the interval in days.
 
-The four buttons map to SM-2 grades in
-[`review-grades.ts`](../apps/web/src/lib/review-grades.ts):
+The four buttons map to SM-2 grades in [`labels.ts`](../src/web/lib/labels.ts):
 
 | Button | Key | Grade | Ease change |
 | ------ | --- | ----- | ----------- |
@@ -72,8 +74,8 @@ the larger ease penalty of grade 0.
 
 A retry is a row in `retries`, separate from the lesson audio. The browser
 records with `getUserMedia` and `MediaRecorder`
-([`use-mic-recorder.ts`](../apps/web/src/lib/use-mic-recorder.ts)). This is the
-website's own microphone permission, unrelated to the extension's.
+([`useMicRecorder.ts`](../src/web/lib/useMicRecorder.ts)). This is the website's
+own microphone permission, unrelated to the extension's.
 
 - **Container.** The recorder uses the first type the browser supports from
   `audio/webm;codecs=opus`, `audio/webm`, `audio/ogg;codecs=opus`, `audio/mp4`.
@@ -88,10 +90,10 @@ website's own microphone permission, unrelated to the extension's.
   at most 10 MB. Every check runs before the body is read, so a refused take
   stores nothing.
 - **Which notes.** Only `pronunciation` and `filler` notes accept takes.
-  `supportsRetry` in
-  [`annotation-types.ts`](../apps/web/src/lib/annotation-types.ts) hides the
-  recorder, and `checkRetry` refuses the upload. Changing a note's type later
-  leaves its takes listed and playable but offers no new recording.
+  `RETRY_TYPES` in [`model.ts`](../src/shared/model.ts) lists them. The card
+  hides the recorder for other types, and `checkRetry` refuses the upload.
+  Changing a note's type later leaves its takes listed and playable but offers
+  no new recording.
 - **Playback.** Takes are served from `GET /api/retries/:id/audio`
   ([auth.md](auth.md#recording-audio)).
 - **Scoring.** When a pronunciation worker is configured, each saved take is

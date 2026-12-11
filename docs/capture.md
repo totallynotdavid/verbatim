@@ -1,16 +1,17 @@
 # Capturing a lesson
 
-The Chrome extension in [`apps/extension`](../apps/extension) records a Google
+The Chrome extension in [`src/extension`](../src/extension) records a Google
 Meet call: the live captions and one mixed audio file of the call and the local
 microphone. It is Chrome-only (Manifest V3, `tabCapture`, offscreen documents).
 [WXT](https://wxt.dev) generates the manifest from
-[`wxt.config.ts`](../apps/extension/wxt.config.ts); there is no `manifest.json`
-in the source tree.
+[`wxt.config.ts`](../wxt.config.ts); there is no `manifest.json` in the source
+tree.
 
 ## Record a lesson
 
-1. Open **Extension** (`/extension/connect`) in the website. The page hands the
-   extension a Convex Auth token and shows "Extension connected".
+1. Open `/connect` on the site. The extension opens it by itself when it has no
+   working token. The page issues an API token, hands it to the extension, and
+   says "Connected".
 2. Join a Meet call and turn captions on with the **CC** button. The extension
    reads Meet's caption panel; it does no speech recognition of its own. A
    "Verbatim" panel appears at the bottom right.
@@ -27,29 +28,29 @@ in the source tree.
    says "Audio: this call and your microphone." and the toolbar icon carries a
    red **REC** badge. Tab capture mutes the tab, so the extension routes the
    captured audio back to your speakers.
-6. The lesson appears on the dashboard. A finished lesson has status `ready`, an
-   `audio_key`, an `audio_duration_ms`, and an `audio_offset_ms`. Inspect them
-   with `bunx wrangler d1 execute DB --local --command "select * from lessons"`.
+6. The lesson appears in the site's lesson list. A finished lesson has status
+   `ready`, an `audio_key`, an `audio_duration_ms`, and an `audio_offset_ms`.
+   Inspect them with
+   `bunx wrangler d1 execute DB --local --command "select * from lessons"`.
 
 ## What the panel tells you
 
-| Situation                                        | Behavior                                                                                                                                                                        |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Toolbar icon not clicked before **Start lesson** | Captions are captured. The panel says "No audio: click the Verbatim toolbar icon to start recording this call." Clicking the icon then starts audio mid-lesson.                 |
-| Audio started late                               | `audioOffsetMs` holds the gap between the lesson start and the first audio sample.                                                                                              |
-| Lesson ends with no recording                    | The lesson is closed as `incomplete` instead of `ready`.                                                                                                                        |
-| Upload fails                                     | The recording is kept, the panel offers **Retry saving audio**, and the lesson stays `processing` until it uploads.                                                             |
-| Token expired                                    | The panel says "Sign-in expired. Reconnect to keep uploading." Its **Reconnect** button reopens `/extension/connect`. Captured lines stay queued and upload after reconnecting. |
+| Situation                                        | Behavior                                                                                                                                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Toolbar icon not clicked before **Start lesson** | Captions are captured. The panel says "No audio: click the Verbatim toolbar icon to start recording this call." Clicking the icon then starts audio mid-lesson.                            |
+| Audio started late                               | `audioOffsetMs` holds the gap between the lesson start and the first audio sample.                                                                                                         |
+| Lesson ends with no recording                    | The lesson is closed as `incomplete` instead of `ready`.                                                                                                                                   |
+| Upload fails                                     | The recording is kept, the panel offers **Retry saving audio**, and the lesson stays `processing` until it uploads.                                                                        |
+| Token refused                                    | The panel says "Verbatim rejected this browser's key. Reconnect to keep uploading." Its **Reconnect** button reopens `/connect`. Captured lines stay queued and upload after reconnecting. |
 
 ## How it works
 
 - **Starting.** **Start lesson** calls `POST /api/lessons`, which refuses unless
   both paired users have `standingConsent` set at that moment. See
   [auth.md](auth.md#consent).
-- **Captions.**
-  [`content/captions.ts`](../apps/extension/src/content/captions.ts) watches the
-  caption panel and emits a row once its text settles. Rows become lines by
-  these rules:
+- **Captions.** [`content/captions.ts`](../src/extension/content/captions.ts)
+  watches the caption panel and emits a row once its text settles. Rows become
+  lines by these rules:
   - A row is emitted once its text has not changed for 1.5 seconds. Its
     `startMs` is when the row first appeared and its `endMs` is its last change.
   - Text Meet appends to an emitted row becomes a new line holding only the new
@@ -72,8 +73,8 @@ in the source tree.
   same, ignoring case.
 
 - **Audio.** The offscreen document
-  ([`offscreen/recorder.ts`](../apps/extension/src/offscreen/recorder.ts)) mixes
-  the tab stream and the microphone into one `MediaRecorder` stream at 32 kbps
+  ([`offscreen/recorder.ts`](../src/extension/offscreen/recorder.ts)) mixes the
+  tab stream and the microphone into one `MediaRecorder` stream at 32 kbps
   WebM/Opus, about 14 MB an hour. It buffers the whole lesson and uploads once
   on **Stop lesson**: `POST /api/lessons/:id/finish`, then
   `PUT /api/lessons/:id/audio?durationMs=&offsetMs=` with the WebM as the body.
@@ -84,21 +85,23 @@ in the source tree.
   the instant the service worker starts the lesson. To seek the audio to a line,
   use `startMs - audioOffsetMs`. WebM written by `MediaRecorder` carries no
   duration, so `audioDurationMs` is stored on the lesson.
-- **Token.** The token comes from the website's handoff and is never renewed by
-  the extension. The service worker reads its `exp` claim
-  ([`background/auth.ts`](../apps/extension/src/background/auth.ts)) and treats
-  it as expired 30 seconds early.
+- **Token.** `/connect` issues an API token named "Chrome extension" (see
+  [auth.md](auth.md#api-tokens)). The extension stores it with the origin of the
+  page that sent it
+  ([`background/auth.ts`](../src/extension/background/auth.ts)) and sends every
+  API call there. The token does not expire. A 401 marks it rejected, and only a
+  new handoff replaces it. Revoking it in Settings disconnects the extension.
 
 ## Configuration
 
-| Variable         | Default                                        | Meaning                            |
-| ---------------- | ---------------------------------------------- | ---------------------------------- |
-| `WXT_CONVEX_URL` | `CONVEX_URL` from `packages/convex/.env.local` | Deployment the extension talks to. |
-| `WXT_WEB_ORIGIN` | `http://localhost:3000`                        | Site that hands over the token.    |
+| Variable         | Default                      | Meaning                                        |
+| ---------------- | ---------------------------- | ---------------------------------------------- |
+| `WXT_WEB_ORIGIN` | `https://verbatim.rising.sh` | Site the extension opens to connect, at build. |
 
-`externally_connectable` in `wxt.config.ts` lists `http://localhost/*` and the
-production site, `https://verbatim-olive.vercel.app/*`. A site on any other
-origin cannot hand over the token until it is added there.
+`externally_connectable` in `wxt.config.ts` lists `http://localhost/*` and
+`https://verbatim.rising.sh/*`. A site on any other origin cannot hand over a
+token until it is added there.
 
 If Meet's Content-Security-Policy interferes with the WXT dev server's reload
-client, use `bun run build` and reload the extension in `chrome://extensions`.
+client, use `bun run extension:build` and reload the extension in
+`chrome://extensions`.

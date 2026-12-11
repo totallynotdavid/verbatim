@@ -1,0 +1,107 @@
+import type {
+  AnnotationType,
+  ApiToken,
+  Difficulty,
+  IssuedToken,
+  LessonSummary,
+  Me,
+  Question,
+  Review,
+  ReviewQueue,
+  RetryView,
+  Role,
+  Rubric,
+  RubricEntry,
+  Topic,
+  Trends,
+} from "../../shared/model";
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Fired when a request comes back 401, so the shell can show sign-in. */
+export const SIGNED_OUT_EVENT = "verbatim:signed-out";
+
+async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const init: RequestInit = { method, credentials: "same-origin" };
+  if (body instanceof Blob) {
+    init.body = body;
+    init.headers = { "Content-Type": body.type || "application/octet-stream" };
+  } else if (body !== undefined) {
+    init.body = JSON.stringify(body);
+    init.headers = { "Content-Type": "application/json" };
+  }
+  const response = await fetch(`/api${path}`, init);
+  if (response.status === 401) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new ApiError(payload?.error ?? `Request failed (${response.status})`, response.status);
+  }
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+export type QuestionInput = { topic: Topic; difficulty: Difficulty; prompt: string; tags: string[] };
+
+export const api = {
+  me: () => request<Me>("/me"),
+  setRole: (role: Role) => request<void>("/me/role", "POST", { role }),
+  setConsent: (consent: boolean) => request<void>("/me/consent", "POST", { consent }),
+  createInvite: () => request<{ code: string }>("/invite", "POST"),
+  acceptInvite: (code: string) => request<void>("/invite/accept", "POST", { code }),
+
+  tokens: () => request<ApiToken[]>("/tokens"),
+  issueToken: (name: string) => request<IssuedToken>("/tokens", "POST", { name }),
+  revokeToken: (id: string) => request<void>(`/tokens/${id}`, "DELETE"),
+
+  lessons: () => request<LessonSummary[]>("/lessons"),
+  review: (id: string) => request<Review>(`/lessons/${id}`),
+
+  addNote: (
+    lessonId: string,
+    note: { lineId: string; type: AnnotationType; note: string; charStart?: number; charEnd?: number },
+  ) => request<{ id: string }>(`/lessons/${lessonId}/annotations`, "POST", note),
+  editNote: (id: string, patch: { type?: AnnotationType; note?: string }) =>
+    request<void>(`/annotations/${id}`, "PATCH", patch),
+  removeNote: (id: string) => request<void>(`/annotations/${id}`, "DELETE"),
+
+  queue: () => request<ReviewQueue>("/cards/due"),
+  grade: (cardId: string, grade: number) => request<unknown>(`/cards/${cardId}/grade`, "POST", { grade }),
+  saveRetry: (cardId: string, take: Blob, durationMs: number) =>
+    request<RetryView>(`/cards/${cardId}/retries?durationMs=${Math.round(durationMs)}`, "POST", take),
+  removeRetry: (id: string) => request<void>(`/retries/${id}`, "DELETE"),
+
+  questions: () => request<Question[]>("/questions"),
+  addQuestion: (input: QuestionInput) => request<{ id: string }>("/questions", "POST", input),
+  editQuestion: (id: string, input: Partial<QuestionInput>) =>
+    request<void>(`/questions/${id}`, "PATCH", input),
+  removeQuestion: (id: string) => request<void>(`/questions/${id}`, "DELETE"),
+
+  addSegment: (lessonId: string, segment: { questionId: string; startLineId: string; endLineId: string }) =>
+    request<{ id: string }>(`/lessons/${lessonId}/segments`, "POST", segment),
+  editSegment: (id: string, patch: { questionId: string }) =>
+    request<void>(`/segments/${id}`, "PATCH", patch),
+  removeSegment: (id: string) => request<void>(`/segments/${id}`, "DELETE"),
+  saveRubric: (id: string, rubric: Partial<Record<keyof Rubric, RubricEntry>>) =>
+    request<void>(`/segments/${id}/rubric`, "PUT", rubric),
+  removeRubric: (id: string) => request<void>(`/segments/${id}/rubric`, "DELETE"),
+
+  startRun: (lessonId: string) => request<unknown>(`/lessons/${lessonId}/runs`, "POST"),
+  cancelRun: (id: string) => request<{ status: string }>(`/runs/${id}/cancel`, "POST"),
+  confirmSuggestion: (id: string, edit: { note?: string; type?: AnnotationType }) =>
+    request<unknown>(`/suggestions/${id}/confirm`, "POST", edit),
+  dismissSuggestion: (id: string) => request<void>(`/suggestions/${id}/dismiss`, "POST"),
+
+  trends: () => request<Trends>("/trends"),
+};
+
+/** Turns a thrown value into a sentence for the screen. */
+export function errorMessage(cause: unknown): string {
+  return cause instanceof Error ? cause.message : "Something went wrong";
+}

@@ -7,9 +7,10 @@ microphone.
 
 ## The question bank
 
-`/dashboard/questions` lists every question, newest first, with the number of
-lesson segments that cite it. The tutor can create, edit and delete questions.
-The student sees the same list without the controls.
+`/questions` lists every question, newest first, with the number of tagged
+answers that cite it. A field filters the list by text, tag or topic. The tutor
+can create, edit and delete questions. The student sees the same list without
+the controls ([`Questions.tsx`](../src/web/pages/Questions.tsx)).
 
 | Field        | Values                                                                |
 | ------------ | --------------------------------------------------------------------- |
@@ -26,18 +27,20 @@ segments use it; untag them first. The routes are `GET /api/questions`,
 
 ## Tagging an answer
 
-1. Open a lesson on the **Transcript** tab as the lesson's tutor and drag across
-   two or more lines: the question and the answer that follows. A bar under the
-   transcript reads "n lines selected" with **Tag as interview answer**.
-2. The button opens the bank, filterable by wording, topic or tag. Picking a
-   question tags the range.
-3. The transcript shows a chip where the segment starts, the lines inside it
-   carry a ring, and the **Interview** tab's count goes up.
+1. Open a lesson as its tutor and select text across two or more lines: the
+   question and the answer that follows. The side pane switches to the
+   **Interview** tab, which reads "Tag lines X to Y as an answer".
+2. Pick the question in the select, then **Tag answer**. The button stays
+   disabled until a question is picked. With an empty bank, the tab links to
+   `/questions` instead.
+3. The tagged lines carry an accent rule on their left, and the **Interview**
+   tab's count goes up
+   ([`InterviewPanel.tsx`](../src/web/review/InterviewPanel.tsx)).
 
 Segments cannot overlap, because one run of lines answers one question. A tag
-that crosses an existing segment is refused. A single-line selection opens the
-note composer instead. The pencil on a segment retags it against another
-question, and the bin removes the segment and its rubric.
+that crosses an existing segment is refused. A selection inside one line opens
+the note composer instead. On a tagged answer, the question select retags it,
+and **Remove answer** deletes the segment and its rubric after a confirmation.
 
 A segment (`segments`) stores its first and last line ids and the `order` of
 each. `order` never changes after a line is written, so the cached bounds stay
@@ -48,24 +51,25 @@ removes it.
 
 ## Rubric feedback
 
-Open the **Interview** tab. Each segment shows its question, how many lines it
-covers, where it starts (click to hear the first line) and its feedback. **Add
-feedback** opens four dimensions:
+Open the **Interview** tab. Each segment shows its topic, a "Lines a–b" button
+that moves the transcript to its first line, its question and its rubric. The
+tutor rates four dimensions:
 
 - structure
 - conciseness
 - tradeoffs
 - vocabulary
 
-Each takes a rating, `strong`, `developing` or `needs-work`, and a note of at
-most 1000 characters. Clicking the selected rating clears it. A blank dimension
-means "not assessed".
+Each takes a rating, **Strong**, **Developing** or **Needs work** (`strong`,
+`developing`, `needs-work`), and an optional note of at most 1000 characters.
+Clicking the selected rating clears it. A blank dimension means "not assessed".
 
-`PUT /api/segments/:id/rubric` replaces the whole rubric, so a dimension cleared
-in the form is stored empty. A save with nothing in any dimension is refused;
-**Remove** (`DELETE /api/segments/:id/rubric`) is how feedback goes away and
-keeps the segment. The rubric is a column of its segment, and the student sees
-every segment and every dimension read-only.
+**Save rubric** sends `PUT /api/segments/:id/rubric`, which replaces the whole
+rubric, so a dimension cleared in the form is stored empty. A save with nothing
+in any dimension is refused. **Clear rubric**
+(`DELETE /api/segments/:id/rubric`) is how feedback goes away and keeps the
+segment. The rubric is a column of its segment. The student sees every segment
+and every dimension read-only, or "Not scored yet."
 
 ## Access
 

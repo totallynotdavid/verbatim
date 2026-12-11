@@ -1,38 +1,40 @@
 # Reviewing a lesson
 
-`/dashboard` lists the pair's lessons, newest first. Each row shows the date,
-length, whether it has audio, how many notes it carries, and a status badge.
-Opening a lesson goes to `/dashboard/sessions/<id>`
-([`review-view.tsx`](../apps/web/src/app/dashboard/sessions/[sessionId]/review-view.tsx)).
+`/` lists the pair's lessons, newest first. Each row shows the date, the start
+time, the recording's length or "no audio", how many notes it carries, and a
+status badge. Opening a lesson goes to `/lessons/<id>`
+([`ReviewPage.tsx`](../src/web/review/ReviewPage.tsx)).
 
 Lesson status is one of `recording`, `processing`, `ready` and `incomplete`. See
 [capture.md](capture.md) for how a lesson reaches each.
 
 ## The review screen
 
-The transcript fills the main pane as a speaker-grouped conversation. Audio
-controls and the notes for the selected line sit in the side panel. Tabs under
-the header switch between **Transcript** and **Notes**, and the **Interview**
-and **Suggestions** tabs described in [interview.md](interview.md) and
-[scoring.md](scoring.md).
+The transcript fills the main pane, grouped by speaker. The side pane holds
+three tabs: **Notes**, **Interview** ([interview.md](interview.md)) and, once
+the lesson has been analysed, **Suggestions** ([scoring.md](scoring.md)). Each
+tab label carries its count.
 
-| Action                                    | Result                                                                      |
-| ----------------------------------------- | --------------------------------------------------------------------------- |
-| Click a line                              | Highlights it, seeks the recording to it, and stops at the end of the clip. |
-| **Prev** / **Next**, `↓` / `j`, `↑` / `k` | Move to the next or previous utterance.                                     |
-| `space`                                   | Replays the current line, or stops it.                                      |
-| Select words inside one line              | Opens a note composer anchored to the selection.                            |
-| **note** button on a line                 | Attaches a note to the whole line.                                          |
+| Action                          | Result                                             |
+| ------------------------------- | -------------------------------------------------- |
+| Click a line's time             | Plays that line and stops at the end of the clip.  |
+| `j` / `↓`, `k` / `↑`            | Move to the next or previous line.                 |
+| `space`                         | Plays the current line, or stops it.               |
+| `n`                             | Opens the note composer on the whole current line. |
+| Select words inside one line    | Opens the note composer anchored to the selection. |
+| Select across two or more lines | The tutor tags them as an interview answer.        |
+| **Note** button on a line       | Opens the note composer on the whole line.         |
 
-The keyboard shortcuts are ignored while typing in a field and when a modifier
-key is held.
+In the composer, `Ctrl+Enter` saves and `Escape` closes. The shortcuts are
+ignored while typing in a field and when a modifier key is held
+([`useKeys.ts`](../src/web/lib/useKeys.ts)).
 
 ## Notes
 
-A note has one of six types, shown as an underline colour: `pronunciation`,
-`grammar`, `word-choice`, `filler`, `interview-structure`, `technical`. The
-composer is in
-[`annotation-form.tsx`](../apps/web/src/app/dashboard/sessions/[sessionId]/annotation-form.tsx).
+A note has one of six types, each with its own highlight colour:
+`pronunciation`, `grammar`, `word-choice`, `filler`, `interview-structure`,
+`technical`. The composer is `NoteComposer` in
+[`Transcript.tsx`](../src/web/review/Transcript.tsx).
 
 - A note anchors to a character range inside one line (`charStart`, `charEnd`),
   or to the whole line when it has none. Transcript text never changes after it
@@ -47,7 +49,8 @@ composer is in
 - Every note creates one review card for the student. See
   [study-loop.md](study-loop.md).
 - A note's `source` is `tutor` for typed notes and `auto` for a suggestion the
-  tutor confirmed. Confirmed notes show a **Confirmed** mark.
+  tutor confirmed. A confirmed note reads "Confirmed suggestion" where a typed
+  note names its author.
 
 ## Playback
 
@@ -57,17 +60,17 @@ transcript, notes and the audio URL `/api/lessons/:id/audio`
 a blob and plays every clip from it, so clicking through lines makes no further
 requests.
 
-- **Clip window.** [`clip.ts`](../apps/web/src/lib/clip.ts) maps a line's
-  `startMs` and `endMs` to audio time by subtracting `audioOffsetMs` and adds
-  250 ms (`CLIP_PADDING_MS`) on each side. Meet stamps a caption when its text
-  settles, so the padding keeps word onsets and endings inside the clip.
-- **Stopping.** [`use-clip-player.ts`](../apps/web/src/lib/use-clip-player.ts)
-  pauses at the end of a clip from both `timeupdate` and a
-  `requestAnimationFrame` loop, because either can be delayed or suspended on
-  its own.
+- **Clip window.** [`clip.ts`](../src/web/lib/clip.ts) maps a line's `startMs`
+  and `endMs` to audio time by subtracting `audioOffsetMs` and adds 250 ms
+  (`CLIP_PADDING_MS`) on each side. Meet stamps a caption when its text settles,
+  so the padding keeps word onsets and endings inside the clip.
+- **Stopping.** [`useClipPlayer.ts`](../src/web/lib/useClipPlayer.ts) pauses at
+  the end of a clip from both `timeupdate` and a `requestAnimationFrame` loop,
+  because either can be delayed or suspended on its own.
 - **Duration.** WebM from `MediaRecorder` has no duration in its header, so the
   player uses `audioDurationMs` from the session. When the browser reports a
   non-finite duration, the player seeks far past the end once to make it scan
   the file, with a 3 second timeout.
-- **Lines outside the recording.** If audio started late, earlier lines show "no
-  audio" instead of playing whatever is at second zero.
+- **Lines outside the recording.** If audio started late, the time button of an
+  earlier line is disabled and reads "No audio for this line" on hover, instead
+  of playing whatever is at second zero.
