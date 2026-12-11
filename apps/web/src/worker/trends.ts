@@ -1,4 +1,4 @@
-import { asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
 import type { AnnotationType, LessonTrend, RecurringTerm, TermOccurrence, Trends } from "@verbatim/contract";
 import type { Db } from "./db/client";
 import { annotations, lessons, lines, users } from "./db/schema";
@@ -64,7 +64,10 @@ type TermEntry = Omit<RecurringTerm, "term" | "lessonCount" | "types"> & {
 export async function getTrends(db: Db, user: User): Promise<Trends | null> {
   if (user.partnerId === null) return null;
 
-  const mine = or(eq(lessons.tutorId, user.id), eq(lessons.studentId, user.id));
+  const mine = and(
+    or(eq(lessons.tutorId, user.id), eq(lessons.studentId, user.id)),
+    ne(lessons.status, "planned"),
+  );
   const myLessonIds = db.select({ id: lessons.id }).from(lessons).where(mine);
   const [lessonRows, lineRows, annotationRows, partner] = await Promise.all([
     db.select().from(lessons).where(mine).orderBy(asc(lessons.startedAt)),

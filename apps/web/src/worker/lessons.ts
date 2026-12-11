@@ -1,8 +1,14 @@
-import { and, desc, eq, inArray, or } from "drizzle-orm";
-import type { CaptionLine, LessonStatus, LessonSummary } from "@verbatim/contract";
+import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
+import {
+  MAX_TITLE_LENGTH,
+  type CaptionLine,
+  type LessonStatus,
+  type LessonSummary,
+} from "@verbatim/contract";
 import { ownLesson, type Lesson } from "./access";
+import { agendaOrder } from "./agenda";
 import { batch, type Db } from "./db/client";
-import { annotations, lessons, lines, users } from "./db/schema";
+import { agendaItems, annotations, lessons, lines, users } from "./db/schema";
 import { conflict, notFound, Refused } from "./errors";
 import { audioTypeOf, putAudio, serveObject } from "./storage";
 
@@ -10,30 +16,100 @@ import { audioTypeOf, putAudio, serveObject } from "./storage";
 export const MAX_LESSON_BYTES = 100_000_000;
 import { findUser, type User } from "./users";
 
-/** Starts a recording with the pair's current consent, which the lesson keeps. */
-export async function startLesson(db: Db, user: User): Promise<{ id: string }> {
+async function pairOf(db: Db, user: User): Promise<{ tutor: User; student: User }> {
   if (!user.partnerId) throw new Refused("Not paired with a tutor/student yet");
   const partner = await findUser(db, user.partnerId);
   if (!partner) throw new Refused("Paired user no longer exists");
   if (!user.role || !partner.role) throw new Refused("Both users must have a role set");
   if (user.role === partner.role) throw new Refused("A lesson session needs one tutor and one student");
-  const [tutor, student] = user.role === "tutor" ? [user, partner] : [partner, user];
+  return user.role === "tutor" ? { tutor: user, student: partner } : { tutor: partner, student: user };
+}
+
+/**
+ * Starts a recording with the pair's current consent, which the lesson keeps.
+ * The pair's oldest planned lesson becomes the recording, so its agenda carries over.
+ */
+export async function startLesson(db: Db, user: User): Promise<{ id: string }> {
+  const { tutor, student } = await pairOf(db, user);
   if (!tutor.standingConsent || !student.standingConsent) {
     throw new Refused(
       "Both tutor and student must have standing consent to recording before a session can start",
     );
   }
+  const started = {
+    startedAt: Date.now(),
+    status: "recording",
+    consentTutor: true,
+    consentStudent: true,
+  } as const;
+  const planned = await db
+    .select({ id: lessons.id })
+    .from(lessons)
+    .where(
+      and(eq(lessons.tutorId, tutor.id), eq(lessons.studentId, student.id), eq(lessons.status, "planned")),
+    )
+    .orderBy(asc(lessons.startedAt))
+    .limit(1)
+    .get();
+  if (planned) {
+    // Conditional, so two calls racing for one plan cannot both take it.
+    const taken = await db
+      .update(lessons)
+      .set(started)
+      .where(and(eq(lessons.id, planned.id), eq(lessons.status, "planned")))
+      .returning({ id: lessons.id });
+    if (taken.length === 1) return { id: planned.id };
+  }
+  const id = crypto.randomUUID();
+  await db.insert(lessons).values({ id, tutorId: tutor.id, studentId: student.id, ...started });
+  return { id };
+}
+
+/** A lesson the pair prepares before the call. Recording consent is checked when it starts. */
+export async function planLesson(db: Db, user: User, title: string | null): Promise<{ id: string }> {
+  const { tutor, student } = await pairOf(db, user);
   const id = crypto.randomUUID();
   await db.insert(lessons).values({
     id,
     tutorId: tutor.id,
     studentId: student.id,
+    title: normalizeTitle(title),
     startedAt: Date.now(),
-    status: "recording",
-    consentTutor: true,
-    consentStudent: true,
+    status: "planned",
+    consentTutor: false,
+    consentStudent: false,
   });
   return { id };
+}
+
+function normalizeTitle(title: string | null | undefined): string | null {
+  const trimmed = title?.trim() ?? "";
+  if (trimmed === "") return null;
+  if (trimmed.length > MAX_TITLE_LENGTH) {
+    throw new Refused(`A lesson title cannot be longer than ${MAX_TITLE_LENGTH} characters`);
+  }
+  return trimmed;
+}
+
+/** Either person names a lesson; a blank title clears it. */
+export async function renameLesson(
+  db: Db,
+  user: User,
+  lessonId: string,
+  title: string | null,
+): Promise<void> {
+  const lesson = await ownLesson(db, user, lessonId);
+  await db
+    .update(lessons)
+    .set({ title: normalizeTitle(title) })
+    .where(eq(lessons.id, lesson.id));
+}
+
+/** Drops a plan that will not happen. A recorded lesson is never deleted here. */
+export async function removePlannedLesson(db: Db, user: User, lessonId: string): Promise<void> {
+  const lesson = await ownLesson(db, user, lessonId);
+  if (lesson.status !== "planned") throw conflict("Only a planned lesson can be deleted");
+  await db.delete(lessons).where(and(eq(lessons.id, lesson.id), eq(lessons.status, "planned")));
 }
 
 /** The user's lessons, newest first. */
@@ -56,10 +132,22 @@ export async function listLessons(db: Db, user: User): Promise<LessonSummary[]> 
           await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, partnerIds))
         ).map((row) => [row.id, row.name]),
   );
+  const agendas = new Map<string, string[]>();
+  if (rows.length > 0) {
+    const items = await db
+      .select({ lessonId: agendaItems.lessonId, text: agendaItems.text })
+      .from(agendaItems)
+      .innerJoin(lessons, eq(lessons.id, agendaItems.lessonId))
+      .where(or(eq(lessons.tutorId, user.id), eq(lessons.studentId, user.id)))
+      .orderBy(agendaOrder);
+    for (const item of items) agendas.set(item.lessonId, [...(agendas.get(item.lessonId) ?? []), item.text]);
+  }
   return rows.map(({ lesson, annotationCount }) => {
     const isTutor = lesson.tutorId === user.id;
     return {
       id: lesson.id,
+      title: lesson.title,
+      agenda: agendas.get(lesson.id) ?? [],
       startedAt: lesson.startedAt,
       endedAt: lesson.endedAt,
       status: lesson.status,
@@ -97,6 +185,7 @@ export async function attachAudio(
   if (lesson.status === "recording") {
     throw conflict("Lesson session is still recording; finish capture before attaching audio");
   }
+  if (lesson.status === "planned") throw conflict("This lesson has not started yet");
   const key = `lessons/${lesson.id}/${crypto.randomUUID()}`;
   await putAudio(bucket, key, upload.request, upload.size);
   await db
@@ -136,6 +225,7 @@ export async function finishWithoutAudio(db: Db, user: User, lessonId: string): 
   if (lesson.status === "recording") {
     throw conflict("Lesson session is still recording; finish capture first");
   }
+  if (lesson.status === "planned") throw conflict("This lesson has not started yet");
   if (lesson.status === "ready") return lesson.status;
   await db
     .update(lessons)

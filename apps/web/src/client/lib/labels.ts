@@ -35,6 +35,7 @@ export const NOTE_TYPES: Record<AnnotationType, Label> = {
 };
 
 export const LESSON_STATUS: Record<LessonStatus, Label> = {
+  planned: { label: "Planned", tone: "blue" },
   recording: { label: "Recording", tone: "red" },
   processing: { label: "Processing", tone: "yellow" },
   ready: { label: "Ready", tone: "green" },

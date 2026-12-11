@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import type { LessonSummary, Me, Review } from "@verbatim/contract";
+import type { LessonSummary, Me, Review, SearchHit } from "@verbatim/contract";
 import { audioBytes, ORIGIN, pair, recordedLesson, signUp } from "./helpers";
 
 describe("pairing", () => {
@@ -137,5 +137,89 @@ describe("lesson recording", () => {
       durationMs: 7000,
       offsetMs: -250,
     });
+  });
+});
+
+describe("lesson plans", () => {
+  it("lets both people fill an agenda that the next call records into", async () => {
+    const { tutor, student } = await pair();
+    const { id } = await student.call<{ id: string }>("/api/lessons/plan", "POST", {
+      title: "  Countries  ",
+    });
+    await student.call(`/api/lessons/${id}/agenda`, "POST", {
+      kind: "topic",
+      text: "Where I want to travel",
+    });
+    const { id: readingId } = await tutor.call<{ id: string }>(`/api/lessons/${id}/agenda`, "POST", {
+      kind: "reading",
+      text: "Peru",
+      body: "Peru is a country in South America.",
+    });
+    expect(await tutor.status(`/api/lessons/${id}/agenda`, "POST", { kind: "reading", text: "Chile" })).toBe(
+      400,
+    );
+    expect(await student.status(`/api/agenda/${readingId}`, "DELETE")).toBe(403);
+    const upload = { method: "PUT", raw: { body: audioBytes(64), type: "audio/webm" } };
+    expect((await tutor.send(`/api/lessons/${id}/audio?durationMs=1000`, upload)).status).toBe(409);
+
+    const [planned] = await tutor.call<LessonSummary[]>("/api/lessons");
+    expect(planned).toMatchObject({
+      id,
+      status: "planned",
+      title: "Countries",
+      agenda: ["Where I want to travel", "Peru"],
+    });
+
+    // Starting a call takes the plan instead of opening an empty lesson.
+    expect(await tutor.call<{ id: string }>("/api/lessons", "POST")).toEqual({ id });
+    const review = await student.call<Review>(`/api/lessons/${id}`);
+    expect(review.lesson).toMatchObject({ title: "Countries", status: "recording" });
+    expect(review.agenda.map((item) => [item.kind, item.text, item.body, item.isOwn])).toEqual([
+      ["topic", "Where I want to travel", null, true],
+      ["reading", "Peru", "Peru is a country in South America.", false],
+    ]);
+    expect(await tutor.status(`/api/lessons/${id}`, "DELETE")).toBe(409);
+    expect((await tutor.call<{ id: string }>("/api/lessons", "POST")).id).not.toBe(id);
+  });
+
+  it("deletes a plan that will not happen", async () => {
+    const { tutor, student } = await pair();
+    const { id } = await tutor.call<{ id: string }>("/api/lessons/plan", "POST", {});
+    await tutor.call(`/api/lessons/${id}`, "PATCH", { title: "Job interviews" });
+    await tutor.call(`/api/lessons/${id}`, "DELETE");
+    expect(await student.call<LessonSummary[]>("/api/lessons")).toEqual([]);
+  });
+});
+
+describe("lesson search", () => {
+  it("finds what was said, the notes and the agendas in the pair's own lessons", async () => {
+    const { tutor, student } = await pair();
+    const { lessonId, lineIds } = await recordedLesson(tutor, student);
+    await tutor.call(`/api/lessons/${lessonId}/annotations`, "POST", {
+      lineId: lineIds[1],
+      type: "word-choice",
+      note: "Name the place.",
+      correction: "I went to the city library_100% yesterday.",
+    });
+    await tutor.call(`/api/lessons/${lessonId}/agenda`, "POST", {
+      kind: "topic",
+      text: "The library in Lima",
+    });
+    const others = await pair();
+    await recordedLesson(others.tutor, others.student);
+
+    const hits = await student.call<SearchHit[]>("/api/search?q=LIBRARY");
+    expect(hits.map((hit) => [hit.kind, hit.lessonId, hit.lineId, hit.text]).toSorted()).toEqual(
+      [
+        ["agenda", lessonId, null, "The library in Lima"],
+        ["line", lessonId, lineIds[1], "I went to the library yesterday."],
+        ["note", lessonId, lineIds[1], "I went to the city library_100% yesterday."],
+      ].toSorted(),
+    );
+    // % and _ match themselves, not any text.
+    expect(await student.call<SearchHit[]>("/api/search?q=y_y")).toEqual([]);
+    expect(await student.call<SearchHit[]>("/api/search?q=0%25 y")).toHaveLength(1);
+    expect(await student.call<SearchHit[]>("/api/search?q=%25%25")).toEqual([]);
+    expect(await student.status("/api/search?q=a")).toBe(400);
   });
 });

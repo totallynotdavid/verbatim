@@ -1,5 +1,5 @@
 import { eq, inArray } from "drizzle-orm";
-import type { AnnotationSource, AnnotationType } from "@verbatim/contract";
+import { MAX_CORRECTION_LENGTH, type AnnotationSource, type AnnotationType } from "@verbatim/contract";
 import { ownLesson, type Lesson } from "./access";
 import { batch, type Db } from "./db/client";
 import { annotations, cards, lines, retries } from "./db/schema";
@@ -14,6 +14,16 @@ export function normalizeNote(note: string): string {
   if (trimmed === "") throw new Refused("A note cannot be empty");
   if (trimmed.length > MAX_NOTE_LENGTH) {
     throw new Refused(`A note cannot be longer than ${MAX_NOTE_LENGTH} characters`);
+  }
+  return trimmed;
+}
+
+/** A blank correction means the note proposes no wording. */
+export function normalizeCorrection(correction: string | null | undefined): string | null {
+  const trimmed = correction?.trim() ?? "";
+  if (trimmed === "") return null;
+  if (trimmed.length > MAX_CORRECTION_LENGTH) {
+    throw new Refused(`A correction cannot be longer than ${MAX_CORRECTION_LENGTH} characters`);
   }
   return trimmed;
 }
@@ -51,6 +61,7 @@ export type NewAnnotation = {
   line: Line;
   type: AnnotationType;
   note: string;
+  correction?: string | null;
   range: Range;
   authorId: string;
   source: AnnotationSource;
@@ -71,6 +82,7 @@ export function insertAnnotation(db: Db, input: NewAnnotation, now: number) {
         lineId: input.line.id,
         type: input.type,
         note: input.note,
+        correction: input.correction ?? null,
         ...input.range,
         authorId: input.authorId,
         source: input.source,
@@ -91,6 +103,7 @@ export type AnnotationInput = {
   lineId: string;
   type: AnnotationType;
   note: string;
+  correction?: string | null;
   charStart?: number | null;
   charEnd?: number | null;
 };
@@ -110,6 +123,7 @@ export async function createAnnotation(
       line,
       type: input.type,
       note: normalizeNote(input.note),
+      correction: normalizeCorrection(input.correction),
       range: normalizeRange(line.text, input.charStart, input.charEnd),
       authorId: user.id,
       source: "tutor",
@@ -129,17 +143,18 @@ async function authoredAnnotation(db: Db, user: User, annotationId: string) {
   return annotation;
 }
 
-/** Changes a note's type or text. Its anchor never moves. */
+/** Changes a note's type, text or correction. Its anchor never moves. */
 export async function updateAnnotation(
   db: Db,
   user: User,
   annotationId: string,
-  patch: { type?: AnnotationType; note?: string },
+  patch: { type?: AnnotationType; note?: string; correction?: string | null },
 ): Promise<void> {
   const annotation = await authoredAnnotation(db, user, annotationId);
   const changes = {
     ...(patch.type === undefined ? {} : { type: patch.type }),
     ...(patch.note === undefined ? {} : { note: normalizeNote(patch.note) }),
+    ...(patch.correction === undefined ? {} : { correction: normalizeCorrection(patch.correction) }),
   };
   if (Object.keys(changes).length === 0) return;
   await db.update(annotations).set(changes).where(eq(annotations.id, annotation.id));

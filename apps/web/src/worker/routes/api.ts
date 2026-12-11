@@ -2,6 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import {
+  AGENDA_KINDS,
   ANNOTATION_TYPES,
   DIFFICULTIES,
   MAX_LINES_PER_APPEND,
@@ -32,9 +33,14 @@ import {
   finishWithoutAudio,
   listLessons,
   MAX_LESSON_BYTES,
+  planLesson,
+  removePlannedLesson,
+  renameLesson,
   serveLessonAudio,
   startLesson,
 } from "../lessons";
+import { addAgendaItem, removeAgendaItem, updateAgendaItem } from "../agenda";
+import { searchLessons } from "../search";
 import { acceptInvite, createInvite, setRole, setStandingConsent, viewer } from "../pairing";
 import { checkRetry, MAX_RETRY_BYTES, removeRetry, saveRetry, serveRetry } from "../retries";
 import { getReview } from "../review";
@@ -84,10 +90,24 @@ const schemas = {
     lineId: id,
     type: annotationType,
     note: z.string(),
+    correction: z.string().nullable().optional(),
     charStart: z.number().int().nullable().optional(),
     charEnd: z.number().int().nullable().optional(),
   }),
-  annotationPatch: z.object({ type: annotationType.optional(), note: z.string().optional() }),
+  annotationPatch: z.object({
+    type: annotationType.optional(),
+    note: z.string().optional(),
+    correction: z.string().nullable().optional(),
+  }),
+  plan: z.object({ title: z.string().nullable().optional() }),
+  lessonPatch: z.object({ title: z.string().nullable() }),
+  agendaItem: z.object({
+    kind: z.enum(AGENDA_KINDS),
+    text: z.string(),
+    body: z.string().nullable().optional(),
+  }),
+  agendaPatch: z.object({ text: z.string().optional(), body: z.string().nullable().optional() }),
+  search: z.object({ q: z.string() }),
   grade: z.object({ grade: z.number().int().min(0).max(5) }),
   retry: z.object({ durationMs: z.coerce.number().positive() }),
   question: z.object({
@@ -153,8 +173,40 @@ api.get("/lessons", async (c) => c.json(await listLessons(connect(c.env), c.get(
 
 api.post("/lessons", async (c) => c.json(await startLesson(connect(c.env), c.get("user")), 201));
 
+api.post("/lessons/plan", body(schemas.plan), async (c) =>
+  c.json(await planLesson(connect(c.env), c.get("user"), c.req.valid("json").title ?? null), 201),
+);
+
 api.get("/lessons/:id", async (c) =>
   c.json(await getReview(connect(c.env), c.get("user"), c.req.param("id"))),
+);
+
+api.patch("/lessons/:id", body(schemas.lessonPatch), async (c) => {
+  await renameLesson(connect(c.env), c.get("user"), c.req.param("id"), c.req.valid("json").title);
+  return c.body(null, 204);
+});
+
+api.delete("/lessons/:id", async (c) => {
+  await removePlannedLesson(connect(c.env), c.get("user"), c.req.param("id"));
+  return c.body(null, 204);
+});
+
+api.post("/lessons/:id/agenda", body(schemas.agendaItem), async (c) =>
+  c.json(await addAgendaItem(connect(c.env), c.get("user"), c.req.param("id"), c.req.valid("json")), 201),
+);
+
+api.patch("/agenda/:id", body(schemas.agendaPatch), async (c) => {
+  await updateAgendaItem(connect(c.env), c.get("user"), c.req.param("id"), c.req.valid("json"));
+  return c.body(null, 204);
+});
+
+api.delete("/agenda/:id", async (c) => {
+  await removeAgendaItem(connect(c.env), c.get("user"), c.req.param("id"));
+  return c.body(null, 204);
+});
+
+api.get("/search", query(schemas.search), async (c) =>
+  c.json(await searchLessons(connect(c.env), c.get("user"), c.req.valid("query").q)),
 );
 
 api.post("/lessons/:id/lines", body(schemas.lines), async (c) =>

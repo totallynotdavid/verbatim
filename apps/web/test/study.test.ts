@@ -98,18 +98,26 @@ describe("review schedule", () => {
 });
 
 describe("retry takes", () => {
-  it("accepts takes only on pronunciation and filler notes, within the size and length caps", async () => {
+  it("accepts takes on pronunciation, filler and corrected notes, within the size and length caps", async () => {
     const { tutor, student, lessonId, lineIds, cardId } = await notedLesson();
-    await tutor.call(`/api/lessons/${lessonId}/annotations`, "POST", {
-      lineId: lineIds[1],
-      type: "grammar",
-      note: "Past tense is right here.",
-    });
+    const { id: grammarId } = await tutor.call<{ id: string }>(
+      `/api/lessons/${lessonId}/annotations`,
+      "POST",
+      {
+        lineId: lineIds[1],
+        type: "grammar",
+        note: "Past tense is right here.",
+        correction: "   ",
+      },
+    );
     const grammarCard = (await student.call<ReviewQueue>("/api/cards/due")).due.find(
       (card) => card.annotation.type === "grammar",
     )!;
+    expect(grammarCard.annotation.correction).toBeNull();
 
     expect((await recordRetry(student, grammarCard.id, "durationMs=3000")).status).toBe(400);
+    await tutor.call(`/api/annotations/${grammarId}`, "PATCH", { correction: "I went to the library." });
+    expect((await recordRetry(student, grammarCard.id, "durationMs=3000")).status).toBe(201);
     expect((await recordRetry(student, cardId, "durationMs=120001")).status).toBe(400);
     expect((await recordRetry(student, cardId, "durationMs=3000", 10_000_001)).status).toBe(413);
     expect((await recordRetry(student, cardId, "durationMs=3000")).status).toBe(201);
@@ -170,6 +178,33 @@ describe("retry takes", () => {
     // A repeated delivery leaves the score alone.
     expect(await runJob({ kind: "score-retry", retryId }, 3)).toEqual({ acked: true, retryDelay: undefined });
     expect(sent).toHaveLength(2);
+  });
+
+  it("scores a take on a corrected note against the correction, not the words said", async () => {
+    const { tutor, student, lessonId, lineIds } = await notedLesson();
+    await tutor.call(`/api/lessons/${lessonId}/annotations`, "POST", {
+      lineId: lineIds[1],
+      type: "word-choice",
+      note: "Say where you went more precisely.",
+      correction: "  I went to the public library.  ",
+      charStart: 0,
+      charEnd: 21,
+    });
+    const card = (await student.call<ReviewQueue>("/api/cards/due")).due.find(
+      (due) => due.annotation.type === "word-choice",
+    )!;
+    expect(card.annotation.correction).toBe("I went to the public library.");
+    const sent: unknown[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo, init?: RequestInit) => {
+      sent.push((await new Request(input, init).formData()).get("expected_text"));
+      return Response.json({ score: 0.9, transcribe: "I went to the public library" });
+    });
+
+    const { id: retryId } = (await (await recordRetry(student, card.id, "durationMs=3000")).json()) as {
+      id: string;
+    };
+    await runJob({ kind: "score-retry", retryId }, 1);
+    expect(sent).toEqual(["I went to the public library."]);
   });
 
   it("fails a take OpenPronounce still cannot take on the last attempt", async () => {

@@ -1,6 +1,7 @@
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import type { AnnotationView, Review, RunView, SegmentView, SuggestionView } from "@verbatim/contract";
 import { ownLesson } from "./access";
+import { agendaOf } from "./agenda";
 import { lessonAudio } from "./cards";
 import type { Db } from "./db/client";
 import { annotations, lines, questions, runs, segments, suggestions, users } from "./db/schema";
@@ -36,6 +37,7 @@ export async function getReview(db: Db, user: User, lessonId: string): Promise<R
   return {
     lesson: {
       id: lesson.id,
+      title: lesson.title,
       startedAt: lesson.startedAt,
       endedAt: lesson.endedAt,
       status: lesson.status,
@@ -47,6 +49,7 @@ export async function getReview(db: Db, user: User, lessonId: string): Promise<R
       viewerRole: isTutor ? "tutor" : "student",
     },
     audio: lessonAudio(lesson),
+    agenda: await agendaOf(db, user, lesson.id),
     lines: lineRows.map((line) => ({
       id: line.id,
       speakerId: line.speakerId,
@@ -62,6 +65,7 @@ export async function getReview(db: Db, user: User, lessonId: string): Promise<R
       lineId: annotation.lineId,
       type: annotation.type,
       note: annotation.note,
+      correction: annotation.correction,
       charStart: annotation.charStart,
       charEnd: annotation.charEnd,
       authorId: annotation.authorId,

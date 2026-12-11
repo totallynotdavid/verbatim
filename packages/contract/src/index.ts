@@ -3,8 +3,18 @@
 export const ROLES = ["tutor", "student"] as const;
 export type Role = (typeof ROLES)[number];
 
-export const LESSON_STATUSES = ["recording", "processing", "ready", "incomplete"] as const;
+/** A planned lesson holds an agenda and becomes `recording` when the pair's next call starts. */
+export const LESSON_STATUSES = ["planned", "recording", "processing", "ready", "incomplete"] as const;
 export type LessonStatus = (typeof LESSON_STATUSES)[number];
+
+/** A topic is a line to talk about; a reading is a passage the student reads aloud. */
+export const AGENDA_KINDS = ["topic", "reading"] as const;
+export type AgendaKind = (typeof AGENDA_KINDS)[number];
+
+export const MAX_TITLE_LENGTH = 120;
+export const MAX_TOPIC_LENGTH = 300;
+/** About a page of text: long enough for a reading, short enough to align in the browser. */
+export const MAX_READING_LENGTH = 6000;
 
 export const ANNOTATION_TYPES = [
   "pronunciation",
@@ -18,8 +28,15 @@ export type AnnotationType = (typeof ANNOTATION_TYPES)[number];
 
 export type AnnotationSource = "tutor" | "auto";
 
-/** Only these notes ask the student to say something again. */
+/** These notes ask the student to say the words again even without a correction. */
 export const RETRY_TYPES: readonly AnnotationType[] = ["pronunciation", "filler"];
+
+/** A correction is a phrase the student says in one take, so it stays short. */
+export const MAX_CORRECTION_LENGTH = 600;
+
+/** A note asks for a recorded take when it is about sound, or when it proposes wording to say. */
+export const takesRetry = (note: { type: AnnotationType; correction: string | null }) =>
+  RETRY_TYPES.includes(note.type) || note.correction !== null;
 
 export const TOPICS = ["algorithms", "system-design", "behavioral", "fundamentals"] as const;
 export type Topic = (typeof TOPICS)[number];
@@ -89,6 +106,9 @@ export type Me = {
 
 export type LessonSummary = {
   id: string;
+  title: string | null;
+  /** The topic and reading titles, in agenda order. */
+  agenda: string[];
   startedAt: number;
   endedAt: number | null;
   status: LessonStatus;
@@ -117,6 +137,8 @@ export type AnnotationView = {
   lineId: string;
   type: AnnotationType;
   note: string;
+  /** The wording the student should have said instead of the noted words. */
+  correction: string | null;
   charStart: number | null;
   charEnd: number | null;
   authorId: string;
@@ -168,9 +190,23 @@ export type SegmentView = {
   rubric: (Rubric & { authorName: string | null; updatedAt: number }) | null;
 };
 
+export type AgendaItemView = {
+  id: string;
+  kind: AgendaKind;
+  /** The topic, or the reading's title. */
+  text: string;
+  /** The reading passage; null for a topic. */
+  body: string | null;
+  authorId: string;
+  authorName: string | null;
+  isOwn: boolean;
+  createdAt: number;
+};
+
 export type Review = {
   lesson: {
     id: string;
+    title: string | null;
     startedAt: number;
     endedAt: number | null;
     status: LessonStatus;
@@ -182,6 +218,7 @@ export type Review = {
     viewerRole: Role;
   };
   audio: AudioRef | null;
+  agenda: AgendaItemView[];
   lines: LineView[];
   annotations: AnnotationView[];
   /** Null for the student, who sees neither runs nor unconfirmed suggestions. */
@@ -225,6 +262,7 @@ export type DueCard = {
     id: string;
     type: AnnotationType;
     note: string;
+    correction: string | null;
     charStart: number | null;
     charEnd: number | null;
     authorName: string | null;
@@ -288,6 +326,20 @@ export type Trends = {
     totalWords: number;
     fillerCount: number;
   };
+};
+
+export const SEARCH_KINDS = ["title", "agenda", "line", "note"] as const;
+export type SearchKind = (typeof SEARCH_KINDS)[number];
+
+/** A stretch of a past lesson that matched a search. */
+export type SearchHit = {
+  kind: SearchKind;
+  lessonId: string;
+  lessonTitle: string | null;
+  lessonStartedAt: number;
+  /** The line to open at; null for a title or agenda match. */
+  lineId: string | null;
+  text: string;
 };
 
 export type ApiToken = { id: string; name: string; createdAt: number; lastUsedAt: number | null };

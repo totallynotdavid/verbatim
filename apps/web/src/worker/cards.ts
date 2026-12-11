@@ -106,6 +106,7 @@ export async function reviewQueue(db: Db, user: User): Promise<ReviewQueue | nul
         id: annotation.id,
         type: annotation.type,
         note: annotation.note,
+        correction: annotation.correction,
         charStart: annotation.charStart,
         charEnd: annotation.charEnd,
         authorName,

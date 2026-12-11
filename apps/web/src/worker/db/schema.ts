@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 import type {
+  AgendaKind,
   AnnotationSource,
   AnnotationType,
   Difficulty,
@@ -69,6 +70,8 @@ export const lessons = sqliteTable(
     studentId: text("student_id")
       .notNull()
       .references(() => users.id),
+    title: text(),
+    /** For a planned lesson, when it was planned; overwritten when the call starts. */
     startedAt: integer("started_at").notNull(),
     endedAt: integer("ended_at"),
     status: text().$type<LessonStatus>().notNull(),
@@ -86,6 +89,27 @@ export const lessons = sqliteTable(
     index("lessons_tutor").on(table.tutorId, table.startedAt),
     index("lessons_student").on(table.studentId, table.startedAt),
   ],
+);
+
+/** What a pair means to cover in a lesson: a topic to talk about or a passage to read aloud. */
+export const agendaItems = sqliteTable(
+  "agenda_items",
+  {
+    id: text().primaryKey(),
+    lessonId: text("lesson_id")
+      .notNull()
+      .references(() => lessons.id, { onDelete: "cascade" }),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => users.id),
+    kind: text().$type<AgendaKind>().notNull(),
+    /** The topic, or the reading's title. */
+    text: text().notNull(),
+    /** The reading passage; null for a topic. */
+    body: text(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [index("agenda_items_lesson").on(table.lessonId)],
 );
 
 /** One Meet caption line. Lines are never edited, so annotation ranges stay valid. */
@@ -119,6 +143,8 @@ export const annotations = sqliteTable(
       .references(() => lines.id, { onDelete: "cascade" }),
     type: text().$type<AnnotationType>().notNull(),
     note: text().notNull(),
+    /** The wording the student should have said instead of the noted words. */
+    correction: text(),
     /** Both null for a note on the whole line. */
     charStart: integer("char_start"),
     charEnd: integer("char_end"),

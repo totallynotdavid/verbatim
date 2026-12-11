@@ -1,5 +1,5 @@
 import { count, eq } from "drizzle-orm";
-import { RETRY_TYPES, type ScoredWord } from "@verbatim/contract";
+import { RETRY_TYPES, takesRetry, type ScoredWord } from "@verbatim/contract";
 import { ownCard, type Card } from "./access";
 import type { Db } from "./db/client";
 import { annotations, cards, lines, retries, retryScores } from "./db/schema";
@@ -20,9 +20,9 @@ const MAX_SCORED_WORDS = 12;
 async function retryableNote(db: Db, card: Card) {
   const annotation = await db.select().from(annotations).where(eq(annotations.id, card.annotationId)).get();
   if (!annotation) throw notFound("That card's note no longer exists");
-  if (!RETRY_TYPES.includes(annotation.type)) {
+  if (!takesRetry(annotation)) {
     throw new Refused(
-      `A retry recording only applies to ${RETRY_TYPES.join(" and ")} notes, not ${annotation.type}`,
+      `A retry recording only applies to ${RETRY_TYPES.join(" and ")} notes or notes with a correction, not ${annotation.type}`,
     );
   }
   return annotation;
@@ -175,11 +175,9 @@ export async function scoreRetry(env: Env, db: Db, retryId: string, lastAttempt:
     .get();
   // Deleted before its turn, or already scored by an earlier delivery.
   if (!target || (target.existing !== null && target.existing !== "scoring")) return;
-  const expectedText = expectedTextFor(
-    target.line.text,
-    target.annotation.charStart,
-    target.annotation.charEnd,
-  );
+  const expectedText =
+    target.annotation.correction ??
+    expectedTextFor(target.line.text, target.annotation.charStart, target.annotation.charEnd);
   if (expectedText === null) return;
   if (target.existing === null) {
     await db
