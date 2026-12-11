@@ -10,7 +10,8 @@
    extension, what each panel state means, and the Chrome Web Store package.
 5. [Sign-in, pairing and access](auth.md): roles, consent, who can read and
    write what, and how recordings are served.
-6. [Reviewing a lesson](lessons.md): the transcript, playback and notes.
+6. [Reviewing a lesson](lessons.md): planning a lesson, search, the transcript,
+   playback, notes and reading review.
 7. [The study loop](study-loop.md): the review queue, SM-2 scheduling, retry
    recordings and trends.
 8. [Mock-interview coaching](interview.md): the question bank, tagged answers

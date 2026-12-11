@@ -1,19 +1,61 @@
 # Reviewing a lesson
 
-`/` lists the pair's lessons, newest first. Each row shows the date, the start
-time, the recording's length or "no audio", how many notes it carries, and a
-status badge. Opening a lesson goes to `/lessons/<id>`
+`/` lists the pair's lessons
+([`Lessons.tsx`](../apps/web/src/client/pages/Lessons.tsx)). Planned lessons
+come first under **Up next**, oldest first, then past lessons, newest first.
+Each row shows the title or the date, the start time, the recording's length or
+"no audio", the agenda's topics and reading titles, how many notes it carries,
+and a status badge. Opening a lesson goes to `/lessons/<id>`
 ([`ReviewPage.tsx`](../apps/web/src/client/review/ReviewPage.tsx)).
 
-Lesson status is one of `recording`, `processing`, `ready` and `incomplete`. See
-[capture.md](capture.md) for how a lesson reaches each.
+Lesson status is one of `planned`, `recording`, `processing`, `ready` and
+`incomplete`. See [capture.md](capture.md) for how a lesson reaches each.
+
+## Planning a lesson
+
+**Plan next lesson** on `/` calls `POST /api/lessons/plan` and opens the new
+plan. A plan holds a title and an agenda, and no recording. The next lesson the
+extension starts records into the pair's oldest plan, so the transcript lands
+next to its agenda ([capture.md](capture.md#how-it-works)).
+
+- **Title.** Either person renames a lesson, planned or past, with
+  `PATCH /api/lessons/:id`. A title is at most 120 characters. A blank title
+  clears it, and the lesson shows its date instead.
+- **Agenda.** Either person adds items, before the lesson or after it
+  ([`agenda.ts`](../apps/web/src/worker/agenda.ts),
+  [`AgendaPanel.tsx`](../apps/web/src/client/review/AgendaPanel.tsx)). An item
+  is a **topic** of at most 300 characters, or a **reading**: a title and the
+  passage the student reads aloud, at most 6000 characters. A lesson holds at
+  most 30 items. Both people see every item; only its author edits or removes
+  it. The routes are `POST /api/lessons/:id/agenda`, `PATCH /api/agenda/:id` and
+  `DELETE /api/agenda/:id`.
+- **Deleting.** **Delete plan** calls `DELETE /api/lessons/:id`. Only a planned
+  lesson can be deleted; any other gets 409.
+
+## Searching lessons
+
+The search box on `/` calls `GET /api/search?q=` once the query has two
+characters ([`search.ts`](../apps/web/src/worker/search.ts)). It matches the
+query literally, ignoring ASCII case, across the viewer's lessons:
+
+| Kind     | Matches                                                               |
+| -------- | --------------------------------------------------------------------- |
+| `title`  | A lesson title.                                                       |
+| `agenda` | A topic, a reading title, or a reading passage shown as an excerpt.   |
+| `line`   | A transcript line.                                                    |
+| `note`   | A note's text or its correction. The hit shows whichever one matched. |
+
+Each kind returns at most 20 hits, newest lesson first. A line or note hit opens
+the lesson at that line with `?line=<id>`.
 
 ## The review screen
 
-The transcript fills the main pane, grouped by speaker. The side pane holds
-three tabs: **Notes**, **Interview** ([interview.md](interview.md)) and, once
-the lesson has been analysed, **Suggestions** ([scoring.md](scoring.md)). Each
-tab label carries its count.
+The transcript fills the main pane, grouped by speaker. The title above it is
+editable. The side pane holds these tabs: **Notes**, **Plan** (the agenda),
+**Reading** when the agenda has a reading ([Reading review](#reading-review)),
+**Interview** ([interview.md](interview.md)) and, once the lesson has been
+analysed, **Suggestions** ([scoring.md](scoring.md)). Each tab label carries its
+count.
 
 | Action                          | Result                                              |
 | ------------------------------- | --------------------------------------------------- |
@@ -90,3 +132,30 @@ requests.
 - **Lines outside the recording.** If audio started late, the time button of an
   earlier line is disabled and reads "No audio for this line" on hover, instead
   of playing whatever is at second zero.
+
+## Reading review
+
+The **Reading** tab compares each reading on the agenda with what the student
+said ([`ReadingPanel.tsx`](../apps/web/src/client/review/ReadingPanel.tsx),
+[`reading.ts`](../apps/web/src/client/lib/reading.ts)). It aligns the passage's
+words to the words of the student's lines, or of every line when the student has
+none, with the word alignment in
+[`align.ts`](../apps/web/src/client/lib/align.ts). Talk before and after the
+reading costs nothing.
+
+Each sentence of the passage shows:
+
+- its words marked **misheard** (the captions hold another word, shown on hover)
+  or **missed** (the captions hold nothing for it);
+- **Play**, which plays the recording from the first to the last line the
+  sentence was heard in;
+- **Note**, which opens the composer on the line holding most of the sentence,
+  anchored to those words, typed `pronunciation`, with the passage sentence as
+  the better wording. The student's retry is scored against that sentence
+  ([study-loop.md](study-loop.md));
+- **Show line**, which moves the transcript to that line.
+
+The marks compare text with Meet's captions, not with the sound. A misheard mark
+can be a caption error, so the tab asks the tutor to listen before noting it.
+When under 30% of a passage's words appear in the captions, the tab says the
+passage was likely not read in this lesson and shows it plain.

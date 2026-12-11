@@ -12,6 +12,7 @@ import { AgendaPanel } from "./AgendaPanel";
 import { InterviewPanel, type Span } from "./InterviewPanel";
 import { NotesPanel } from "./NotesPanel";
 import { PlayerBar } from "./PlayerBar";
+import { ReadingPanel } from "./ReadingPanel";
 import { SuggestionsPanel } from "./SuggestionsPanel";
 import { Transcript, type Composer } from "./Transcript";
 
@@ -115,7 +116,7 @@ function TitleEditor({ review, reload }: { review: Review; reload: () => Promise
   );
 }
 
-type Tab = "notes" | "plan" | "interview" | "suggestions";
+type Tab = "notes" | "plan" | "reading" | "interview" | "suggestions";
 
 /** The line a search result links to with ?line=, or the first line. */
 function initialLine(review: Review): number {
@@ -142,8 +143,10 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
   const tabs: { id: Tab; label: string }[] = [
     { id: "notes", label: `Notes ${review.annotations.length}` },
     { id: "plan", label: `Plan ${review.agenda.length}` },
-    { id: "interview", label: `Interview ${review.segments.length}` },
   ];
+  const readings = review.agenda.filter((item) => item.kind === "reading").length;
+  if (readings > 0) tabs.push({ id: "reading", label: `Reading ${readings}` });
+  tabs.push({ id: "interview", label: `Interview ${review.segments.length}` });
   if (review.analysis)
     tabs.push({ id: "suggestions", label: `Suggestions ${review.analysis.suggestions.length}` });
 
@@ -158,6 +161,11 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
   const jump = (lineId: string) => {
     const index = lines.findIndex((line) => line.id === lineId);
     if (index >= 0) setCurrent(index);
+  };
+
+  const compose = (next: Composer) => {
+    jump(next.lineId);
+    setComposer(next);
   };
 
   const tagSpan = (next: Span) => {
@@ -259,6 +267,9 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
           </div>
           {tab === "notes" && <NotesPanel review={review} onJump={jump} reload={reload} />}
           {tab === "plan" && <AgendaPanel review={review} reload={reload} />}
+          {tab === "reading" && (
+            <ReadingPanel review={review} player={player} onNote={compose} onJump={jump} />
+          )}
           {tab === "interview" && (
             <InterviewPanel
               review={review}

@@ -47,7 +47,9 @@ in the source tree.
 
 - **Starting.** **Start lesson** calls `POST /api/lessons`, which refuses unless
   both paired users have `standingConsent` set at that moment. See
-  [auth.md](auth.md#consent).
+  [auth.md](auth.md#consent). When the pair has a planned lesson, the oldest one
+  becomes the recording lesson and keeps its title and agenda; otherwise a new
+  lesson starts ([lessons.md](lessons.md#planning-a-lesson)).
 - **Captions.**
   [`content/captions.ts`](../apps/extension/src/content/captions.ts) watches the
   caption panel and emits a row once its text settles. Rows become lines by

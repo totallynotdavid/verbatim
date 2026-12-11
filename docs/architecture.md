@@ -64,7 +64,9 @@ runs four jobs: `submit-run`, `expire-run`, `cancel-prediction` and
 | [`api-tokens.ts`](../apps/web/src/worker/api-tokens.ts), [`login-limit.ts`](../apps/web/src/worker/login-limit.ts)                                | Bearer tokens for the extension and the lockout after unknown tokens.      |
 | [`pairing.ts`](../apps/web/src/worker/pairing.ts)                                                                                                 | Role, invite codes, pairing, consent.                                      |
 | [`access.ts`](../apps/web/src/worker/access.ts)                                                                                                   | Who may read or write a lesson or card.                                    |
-| [`lessons.ts`](../apps/web/src/worker/lessons.ts)                                                                                                 | Starting a lesson, appending caption lines, the recording.                 |
+| [`lessons.ts`](../apps/web/src/worker/lessons.ts)                                                                                                 | Planning, renaming and starting a lesson, caption lines, the recording.    |
+| [`agenda.ts`](../apps/web/src/worker/agenda.ts)                                                                                                   | A lesson's topics and readings.                                            |
+| [`search.ts`](../apps/web/src/worker/search.ts)                                                                                                   | Searching titles, agendas, lines and notes across the viewer's lessons.    |
 | [`review.ts`](../apps/web/src/worker/review.ts)                                                                                                   | The lesson list and one lesson's transcript, notes, segments and analysis. |
 | [`annotations.ts`](../apps/web/src/worker/annotations.ts)                                                                                         | Note writes and their review cards.                                        |
 | [`cards.ts`](../apps/web/src/worker/cards.ts), [`scheduling.ts`](../apps/web/src/worker/scheduling.ts)                                            | The study queue and SM-2.                                                  |
@@ -84,27 +86,29 @@ Migrations in `apps/web/drizzle/` are generated from it.
 ```text
 users ─┬─ partner_id ─▶ users
        ├─▶ api_tokens
-       └─ tutor_id / student_id ─▶ lessons ─┬─▶ lines
+       └─ tutor_id / student_id ─▶ lessons ─┬─▶ agenda_items
+                                            ├─▶ lines
                                             ├─▶ annotations ─▶ cards ─▶ retries ─▶ retry_scores
                                             ├─▶ segments ─▶ questions
                                             └─▶ runs ─▶ suggestions
 ```
 
-| Table            | Holds                                                                                                                                         |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`          | Google email and name, `role`, `partner_id`, `standing_consent`, a one-time `invite_code`, and `session_version`.                             |
-| `login_attempts` | Failed bearer tokens per address and any lockout.                                                                                             |
-| `api_tokens`     | An extension token: its name, SHA-256 and last use.                                                                                           |
-| `lessons`        | One lesson: tutor, student, times, `status`, the recording (`audio_key`, duration, offset) and both consent values as they were at the start. |
-| `lines`          | One caption line: text, `start_ms`, `end_ms`, `ord`, and the speaker. Text and `ord` never change.                                            |
-| `annotations`    | A note on a line: `type`, an optional character range, `author_id`, and `source` (`tutor` or `auto`).                                         |
-| `cards`          | SM-2 state for one note, in the student's queue.                                                                                              |
-| `retries`        | A student's take at a flagged phrase: its R2 key and duration.                                                                                |
-| `retry_scores`   | OpenPronounce's result for one take.                                                                                                          |
-| `questions`      | The question bank: topic, difficulty, prompt, tags.                                                                                           |
-| `segments`       | Transcript lines where the student answered one question, with the tutor's rubric.                                                            |
-| `runs`           | One WhisperX analysis of a lesson: status, prediction id, counts, error.                                                                      |
-| `suggestions`    | A flagged word waiting for the tutor: note, range, confidence, `status`, and once confirmed the `annotation_id`.                              |
+| Table            | Holds                                                                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `users`          | Google email and name, `role`, `partner_id`, `standing_consent`, a one-time `invite_code`, and `session_version`.                                                                                |
+| `login_attempts` | Failed bearer tokens per address and any lockout.                                                                                                                                                |
+| `api_tokens`     | An extension token: its name, SHA-256 and last use.                                                                                                                                              |
+| `lessons`        | One lesson: tutor, student, an optional `title`, times, `status` (`planned` before it records), the recording (`audio_key`, duration, offset) and both consent values as they were at the start. |
+| `agenda_items`   | A topic or reading on a lesson: `kind`, the topic or reading title, the passage, and `author_id`.                                                                                                |
+| `lines`          | One caption line: text, `start_ms`, `end_ms`, `ord`, and the speaker. Text and `ord` never change.                                                                                               |
+| `annotations`    | A note on a line: `type`, an optional character range, the text, an optional `correction`, `author_id`, and `source` (`tutor` or `auto`).                                                        |
+| `cards`          | SM-2 state for one note, in the student's queue.                                                                                                                                                 |
+| `retries`        | A student's take at a flagged phrase: its R2 key and duration.                                                                                                                                   |
+| `retry_scores`   | OpenPronounce's result for one take.                                                                                                                                                             |
+| `questions`      | The question bank: topic, difficulty, prompt, tags.                                                                                                                                              |
+| `segments`       | Transcript lines where the student answered one question, with the tutor's rubric.                                                                                                               |
+| `runs`           | One WhisperX analysis of a lesson: status, prediction id, counts, error.                                                                                                                         |
+| `suggestions`    | A flagged word waiting for the tutor: note, range, confidence, `status`, and once confirmed the `annotation_id`.                                                                                 |
 
 Rows hold R2 keys, never URLs. Audio is read only through the routes in
 [auth](auth.md#recording-audio) and [scoring](scoring.md#worker-authorization).

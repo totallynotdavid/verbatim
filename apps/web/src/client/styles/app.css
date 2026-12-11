@@ -947,6 +947,24 @@
     white-space: pre-wrap;
   }
 
+  .read-sentences {
+    display: grid;
+    gap: var(--space-3);
+    padding-left: var(--space-6);
+  }
+
+  .read-word.misheard {
+    border-radius: var(--radius-sm);
+    background: var(--label-yellow-bg);
+    color: var(--label-yellow-text);
+  }
+
+  .read-word.missed {
+    color: var(--label-red-text);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+
   .segment-question {
     font-weight: var(--weight-medium);
   }
