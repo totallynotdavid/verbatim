@@ -6,12 +6,13 @@ import { LESSON_STATUS, SEARCH_KIND } from "../lib/labels";
 import { go } from "../lib/location";
 import { usePoll, useResource } from "../lib/useResource";
 import { Badge, Empty, ErrorText, Link, PageHeader, Pending } from "../ui";
+import { GetReady } from "./GetReady";
 
 const PROCESSING_POLL_MS = 10_000;
 const SEARCH_DELAY_MS = 250;
 const MIN_QUERY_LENGTH = 2;
 
-export function LessonsPage({ me }: { me: Me }) {
+export function LessonsPage({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void> }) {
   const lessons = useResource(api.lessons);
   const [query, setQuery] = useState("");
   const [planning, setPlanning] = useState(false);
@@ -36,6 +37,8 @@ export function LessonsPage({ me }: { me: Me }) {
   const searching = query.trim().length >= MIN_QUERY_LENGTH;
   const planned = (lessons.data ?? []).filter((lesson) => lesson.status === "planned").toReversed();
   const past = (lessons.data ?? []).filter((lesson) => lesson.status !== "planned");
+  const ready = me.standingConsent && me.partner?.standingConsent && past.length > 0;
+  const empty = lessons.data?.length === 0;
 
   return (
     <>
@@ -46,32 +49,32 @@ export function LessonsPage({ me }: { me: Me }) {
           </button>
         )}
       </PageHeader>
-      {!me.standingConsent && (
-        <p className="notice">
-          Recording is off until you agree to it. <Link href="/settings">Turn it on in settings</Link>.
-        </p>
-      )}
       <ErrorText>{error}</ErrorText>
-      <input
-        className="input"
-        type="search"
-        placeholder="Search what was said, notes and plans"
-        aria-label="Search lessons"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      {lessons.data && !ready && (
+        <GetReady
+          me={me}
+          reloadMe={reloadMe}
+          hasPlan={planned.length > 0}
+          hasRecording={past.length > 0}
+          onPlan={() => void plan()}
+        />
+      )}
+      {/* With no lessons the checklist above is the whole page: nothing to search or list. */}
+      {!empty && (
+        <input
+          className="input"
+          type="search"
+          placeholder="Search what was said, notes and plans"
+          aria-label="Search lessons"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      )}
       {searching ? (
         <SearchResults key={query.trim()} query={query.trim()} />
       ) : !lessons.data ? (
         <Pending error={lessons.error} />
-      ) : lessons.data.length === 0 ? (
-        <Empty title="No lessons yet">
-          <p className="muted">
-            Plan what you will talk about, or let the extension record a Meet call with your{" "}
-            {me.partner?.name ?? "partner"}. <Link href="/connect">Connect the extension</Link>.
-          </p>
-        </Empty>
-      ) : (
+      ) : empty ? null : (
         <div className="stack-lg">
           {planned.length > 0 && (
             <section className="stack-sm">

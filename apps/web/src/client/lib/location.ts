@@ -24,6 +24,12 @@ export function go(url: string): void {
   window.scrollTo(0, 0);
 }
 
+/** Changes the address without a history entry, for an address that should not be returned to. */
+export function replace(url: string): void {
+  history.replaceState(null, "", url);
+  window.dispatchEvent(new Event(NAVIGATE_EVENT));
+}
+
 /** A same-tab link click goes through history; a modified click opens normally. */
 export function followLink(event: React.MouseEvent<HTMLAnchorElement>): void {
   if (event.defaultPrevented || event.button !== 0) return;

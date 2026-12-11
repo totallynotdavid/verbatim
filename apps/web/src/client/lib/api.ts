@@ -3,6 +3,7 @@ import type {
   AnnotationType,
   ApiToken,
   Difficulty,
+  InvitePreview,
   IssuedToken,
   LessonSummary,
   Me,
@@ -57,6 +58,7 @@ export const api = {
   setConsent: (consent: boolean) => request<void>("/me/consent", "POST", { consent }),
   createInvite: () => request<{ code: string }>("/invite", "POST"),
   acceptInvite: (code: string) => request<void>("/invite/accept", "POST", { code }),
+  previewInvite: (code: string) => request<InvitePreview>(`/invite/${encodeURIComponent(code)}`),
 
   tokens: () => request<ApiToken[]>("/tokens"),
   issueToken: (name: string) => request<IssuedToken>("/tokens", "POST", { name }),

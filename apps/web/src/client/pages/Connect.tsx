@@ -1,12 +1,12 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import type { Me } from "@verbatim/contract";
-import { api, errorMessage } from "../lib/api";
-import { connectExtension, pingExtension } from "../lib/extension";
+import type { ExtensionStatus, Me } from "@verbatim/contract";
+import { errorMessage } from "../lib/api";
+import { linkExtension, pingExtension } from "../lib/extension";
 import { ErrorText, Link, PageHeader } from "../ui";
 
 type State =
   | { step: "checking" }
-  | { step: "missing"; error: string }
+  | { step: "missing" }
   | { step: "connecting" }
   | { step: "connected"; version: string }
   | { step: "failed"; error: string };
@@ -21,31 +21,41 @@ export function ConnectPage({ me }: { me: Me }) {
   const connect = async () => {
     setState({ step: "connecting" });
     try {
-      const issued = await api.issueToken("Chrome extension");
-      const reply = await connectExtension(issued.token, me.email);
-      if (reply.ok) setState({ step: "connected", version: reply.extensionVersion });
-      else {
-        await api.revokeToken(issued.id);
-        setState({ step: "failed", error: reply.error });
-      }
+      const reply = await linkExtension(me.email);
+      setState(
+        reply.ok
+          ? { step: "connected", version: reply.extensionVersion }
+          : { step: "failed", error: reply.error },
+      );
     } catch (cause) {
       setState({ step: "failed", error: errorMessage(cause) });
     }
   };
 
-  const onPinged = useEffectEvent((reply: Awaited<ReturnType<typeof pingExtension>>) => {
+  const onPinged = useEffectEvent((reply: ExtensionStatus) => {
     if (reply.ok) void connect();
-    else setState({ step: "missing", error: reply.error });
+    else setState({ step: "missing" });
   });
 
   // The live flag keeps StrictMode's second mount from issuing a second token.
+  // A missing extension is looked for again each time the tab regains focus,
+  // which is when the user comes back from the Chrome Web Store.
   useEffect(() => {
     let live = true;
-    void pingExtension().then((reply) => {
-      if (live) onPinged(reply);
-    });
+    let found = false;
+    const look = () => {
+      if (found) return;
+      void pingExtension().then((reply) => {
+        if (!live || found) return;
+        found = reply.ok;
+        onPinged(reply);
+      });
+    };
+    look();
+    window.addEventListener("focus", look);
     return () => {
       live = false;
+      window.removeEventListener("focus", look);
     };
   }, []);
 
@@ -53,28 +63,26 @@ export function ConnectPage({ me }: { me: Me }) {
     <>
       <PageHeader title="Connect the extension" />
       <section className="panel stack">
-        {!me.standingConsent && (
-          <p className="notice">
-            The extension records nothing until you agree to recording in{" "}
-            <Link href="/settings">settings</Link>.
-          </p>
-        )}
         {state.step === "checking" && <p className="muted">Looking for the extension…</p>}
         {state.step === "connecting" && <p className="muted">Connecting…</p>}
         {state.step === "connected" && (
-          <p>
-            Connected (extension {state.version}). Join a Meet call with {me.partner?.name} and the extension
-            records it. You can close this tab.
-          </p>
+          <>
+            <p>
+              Connected (extension {state.version}). Open a Meet call with {me.partner?.name}, then click the
+              Verbatim button in the toolbar to record it. You can close this tab.
+            </p>
+            {!me.standingConsent && (
+              <p className="notice">
+                Nothing is recorded until you agree to recording on <Link href="/">your home page</Link>.
+              </p>
+            )}
+          </>
         )}
         {state.step === "missing" && (
-          <>
-            <ErrorText>{state.error}</ErrorText>
-            <p className="muted">
-              Install the Verbatim extension in Chrome, then reload this page. The extension only talks to
-              this site.
-            </p>
-          </>
+          <p className="muted">
+            The Verbatim extension is not in this browser yet. Add it to Chrome and come back to this tab: it
+            connects on its own.
+          </p>
         )}
         {state.step === "failed" && (
           <>

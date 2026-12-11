@@ -9,6 +9,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { ApiError, SIGNED_OUT_EVENT, api } from "./lib/api";
+import { clearInvite, pendingInvite } from "./lib/invite";
 import type { Tone } from "./lib/labels";
 import { useLocation } from "./lib/location";
 import { useResource } from "./lib/useResource";
@@ -55,8 +56,11 @@ export function App() {
     );
   }
   const { me } = viewer.data;
-  if (!me) return <SignIn />;
-  if (me.role === null || me.partner === null) return <Onboarding me={me} onChange={reload} />;
+  const invite = pendingInvite();
+  if (!me) return <SignIn invited={invite !== null} />;
+  if (me.role === null || me.partner === null) {
+    return <Onboarding me={me} invite={invite} onChange={reload} />;
+  }
   return <Shell me={me} reloadMe={reload} />;
 }
 
@@ -81,6 +85,8 @@ function Shell({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void> }) {
   const lessonId = /^\/lessons\/([^/]+)$/.exec(path)?.[1];
   const section = lessonId ? "/" : path;
   const partner = me.partner?.name ?? "";
+  // A paired user has nothing to accept, so a pending invite link resolves to home.
+  useEffect(clearInvite, []);
 
   return (
     <div className="shell">
@@ -126,7 +132,7 @@ function Route(props: { path: string; lessonId: string | undefined; me: Me; relo
   if (lessonId) return <ReviewPage key={lessonId} lessonId={lessonId} />;
   switch (path) {
     case "/":
-      return <LessonsPage me={me} />;
+      return <LessonsPage me={me} reloadMe={reloadMe} />;
     case "/review":
       return <QueuePage me={me} />;
     case "/questions":

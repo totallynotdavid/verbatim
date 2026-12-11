@@ -35,6 +35,7 @@ The OAuth client and the secrets are set up in [deploy.md](deploy.md).
 | ------------------------- | ------------- | -------------------------------------- |
 | `POST /api/me/role`       | `{ role }`    | Sets `tutor` or `student`, once.       |
 | `POST /api/invite`        | none          | `{ code }`, the user's invite code.    |
+| `GET /api/invite/:code`   | none          | `{ inviter, role }`, before accepting. |
 | `POST /api/invite/accept` | `{ code }`    | Pairs the user with the code's owner.  |
 | `POST /api/me/consent`    | `{ consent }` | Sets the user's standing consent flag. |
 
@@ -42,10 +43,17 @@ The OAuth client and the secrets are set up in [deploy.md](deploy.md).
 
 - A second role change is refused with 409.
 - An invite code is six characters from an alphabet without look-alikes (no `I`,
-  `O`, `0` or `1`). Asking again returns the same code. Entering a code ignores
-  case and surrounding spaces. Pairing clears the code.
-- A pair is exactly one tutor and one student. Both need a role first. Redeeming
-  your own code, a used code, or a code of the same role is refused.
+  `O`, `0` or `1`). Asking again returns the same code, and two first requests
+  at once both get the stored one. Entering a code ignores case and surrounding
+  spaces. Pairing clears the code.
+- A pair is exactly one tutor and one student. Redeeming your own code, a used
+  code, or a code of the same role is refused. A user without a role takes the
+  role opposite the code's owner; the preview's `role` says which.
+
+The site shares an invite as `/join/CODE`. The client keeps the code in
+`sessionStorage` across the Google sign-in, which always returns to `/`, and
+offers to accept it on the next screen
+([`invite.ts`](../apps/web/src/client/lib/invite.ts)).
 
 ## Consent
 

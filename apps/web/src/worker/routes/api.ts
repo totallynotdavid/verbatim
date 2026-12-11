@@ -41,7 +41,7 @@ import {
 } from "../lessons";
 import { addAgendaItem, removeAgendaItem, updateAgendaItem } from "../agenda";
 import { searchLessons } from "../search";
-import { acceptInvite, createInvite, setRole, setStandingConsent, viewer } from "../pairing";
+import { acceptInvite, createInvite, previewInvite, setRole, setStandingConsent, viewer } from "../pairing";
 import { checkRetry, MAX_RETRY_BYTES, removeRetry, saveRetry, serveRetry } from "../retries";
 import { getReview } from "../review";
 import type { Grade } from "../scheduling";
@@ -161,6 +161,10 @@ api.post("/me/consent", body(schemas.consent), async (c) => {
 });
 
 api.post("/invite", async (c) => c.json({ code: await createInvite(connect(c.env), c.get("user")) }));
+
+api.get("/invite/:code", async (c) =>
+  c.json(await previewInvite(connect(c.env), c.get("user"), c.req.param("code"))),
+);
 
 api.post("/invite/accept", body(schemas.invite), async (c) => {
   await acceptInvite(connect(c.env), c.get("user"), c.req.valid("json").code);

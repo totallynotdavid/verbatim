@@ -22,7 +22,7 @@ describe("pairing", () => {
     await student.call("/api/invite/accept", "POST", { code });
 
     const me = await student.call<Me>("/api/me");
-    expect(me.partner).toEqual({ id: tutor.id, name: "Tina Tutor", role: "tutor" });
+    expect(me.partner).toEqual({ id: tutor.id, name: "Tina Tutor", role: "tutor", standingConsent: false });
     expect(await student.status("/api/invite", "POST")).toBe(409);
 
     // A lesson waits for both people's standing consent.
@@ -31,6 +31,24 @@ describe("pairing", () => {
     expect(await tutor.status("/api/lessons", "POST")).toBe(400);
     await student.call("/api/me/consent", "POST", { consent: true });
     expect(await student.status("/api/lessons", "POST")).toBe(201);
+  });
+
+  it("lets a person without a role accept an invite link and take the open side", async () => {
+    const student = await signUp("Sara Student");
+    const newcomer = await signUp("Nico Newcomer");
+    await student.call("/api/me/role", "POST", { role: "student" });
+    const { code } = await student.call<{ code: string }>("/api/invite", "POST");
+
+    expect(await student.status(`/api/invite/${code}`)).toBe(400);
+    expect(await newcomer.call(`/api/invite/${code.toLowerCase()}`)).toEqual({
+      inviter: { name: "Sara Student", role: "student" },
+      role: "tutor",
+    });
+    await newcomer.call("/api/invite/accept", "POST", { code });
+
+    const me = await newcomer.call<Me>("/api/me");
+    expect(me).toMatchObject({ role: "tutor", partner: { id: student.id, role: "student" } });
+    expect(await newcomer.status(`/api/invite/${code}`)).toBe(409);
   });
 });
 
