@@ -1,4 +1,4 @@
-import { ErrorText } from "../ui";
+import { ErrorText, Link } from "../ui";
 
 export function SignIn() {
   const failed = new URLSearchParams(location.search).get("login") === "failed";
@@ -13,6 +13,9 @@ export function SignIn() {
         <a className="button primary" href="/auth/google">
           Sign in with Google
         </a>
+        <p className="muted small-print">
+          <Link href="/privacy">Privacy policy</Link>
+        </p>
       </section>
     </main>
   );

@@ -1,11 +1,21 @@
 import { useEffect } from "react";
 import type { Me } from "@verbatim/contract";
+import {
+  AudioLines,
+  Layers,
+  type LucideIcon,
+  MessageCircleQuestionMark,
+  Settings,
+  TrendingUp,
+} from "lucide-react";
 import { ApiError, SIGNED_OUT_EVENT, api } from "./lib/api";
+import type { Tone } from "./lib/labels";
 import { useLocation } from "./lib/location";
 import { useResource } from "./lib/useResource";
 import { ConnectPage } from "./pages/Connect";
 import { LessonsPage } from "./pages/Lessons";
 import { Onboarding } from "./pages/Onboarding";
+import { PrivacyPage } from "./pages/Privacy";
 import { QuestionsPage } from "./pages/Questions";
 import { QueuePage } from "./pages/Queue";
 import { SettingsPage } from "./pages/Settings";
@@ -27,6 +37,7 @@ async function loadViewer(): Promise<{ me: Me | null }> {
 export function App() {
   const viewer = useResource(loadViewer);
   const { reload } = viewer;
+  const path = new URL(useLocation(), location.origin).pathname;
 
   useEffect(() => {
     const onSignedOut = () => void reload();
@@ -34,6 +45,8 @@ export function App() {
     return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut);
   }, [reload]);
 
+  // The store listing links here, so it renders without an account.
+  if (path === "/privacy") return <PrivacyPage />;
   if (!viewer.data) {
     return (
       <main className="center">
@@ -47,36 +60,60 @@ export function App() {
   return <Shell me={me} reloadMe={reload} />;
 }
 
-const NAV = [
-  { href: "/", label: "Lessons" },
-  { href: "/review", label: "Review" },
-  { href: "/questions", label: "Questions" },
-  { href: "/trends", label: "Trends" },
-  { href: "/settings", label: "Settings" },
+const NAV: { href: string; label: string; icon: LucideIcon; tone: Tone }[] = [
+  { href: "/", label: "Lessons", icon: AudioLines, tone: "blue" },
+  { href: "/review", label: "Review", icon: Layers, tone: "orange" },
+  { href: "/questions", label: "Questions", icon: MessageCircleQuestionMark, tone: "purple" },
+  { href: "/trends", label: "Trends", icon: TrendingUp, tone: "green" },
+  { href: "/settings", label: "Settings", icon: Settings, tone: "neutral" },
 ];
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join("");
 
 function Shell({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void> }) {
   const path = new URL(useLocation(), location.origin).pathname;
   const lessonId = /^\/lessons\/([^/]+)$/.exec(path)?.[1];
   const section = lessonId ? "/" : path;
+  const partner = me.partner?.name ?? "";
 
   return (
     <div className="shell">
-      <header className="topbar">
+      <aside className="sidebar">
         <Link href="/" className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            V
+          </span>
           Verbatim
         </Link>
         <nav className="nav" aria-label="Main">
-          {NAV.map((item) => (
-            <Link key={item.href} href={item.href} current={section === item.href}>
-              {item.label}
+          {NAV.map(({ href, label, icon: Icon, tone }) => (
+            <Link key={href} href={href} current={section === href}>
+              <Icon className="nav-icon" data-tone={tone} size={16} aria-hidden="true" />
+              {label}
             </Link>
           ))}
         </nav>
-        <span className="muted topbar-pair">
-          {me.role === "tutor" ? "Tutoring" : "Learning with"} {me.partner?.name}
-        </span>
-      </header>
+        <div className="sidebar-foot">
+          <p className="pair" title={partner}>
+            <span className="avatar" aria-hidden="true">
+              {initials(partner)}
+            </span>
+            <span className="pair-text">
+              <span className="pair-role">{me.role === "tutor" ? "Tutoring" : "Learning with"}</span>
+              {partner}
+            </span>
+          </p>
+          <Link href="/privacy" className="sidebar-link">
+            Privacy
+          </Link>
+        </div>
+      </aside>
       <main className="page">
         <Route path={path} lessonId={lessonId} me={me} reloadMe={reloadMe} />
       </main>

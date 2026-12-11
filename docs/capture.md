@@ -131,3 +131,9 @@ public key from the store dashboard into `EXTENSION_KEY` and its ID into
 Raise `version` in
 [`apps/extension/package.json`](../apps/extension/package.json) before each
 upload; the store refuses a version it has seen.
+
+The listing's privacy policy is `https://verbatim.rising.sh/privacy`, which
+renders without an account
+([`Privacy.tsx`](../apps/web/src/client/pages/Privacy.tsx)). It states what the
+site and the extension store and which services receive the data. Change it in
+the same change as anything that alters either.
