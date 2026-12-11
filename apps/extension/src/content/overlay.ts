@@ -275,7 +275,7 @@ function audioNote(state: CaptureState): {
   }
   if (state.status === "recording" || state.status === "starting") {
     return {
-      text: "No audio: click the Verbatim toolbar icon to start recording this call.",
+      text: "No audio: press Alt+Shift+V or click the Verbatim toolbar icon to record this call.",
       tone: "warn",
     };
   }
@@ -291,7 +291,7 @@ function audioNote(state: CaptureState): {
   return audioState.armed
     ? { text: "Audio ready for the next lesson.", tone: "" }
     : {
-        text: "Click the Verbatim toolbar icon once to allow audio recording.",
+        text: "Press Alt+Shift+V or click the Verbatim toolbar icon to start with audio.",
         tone: "warn",
       };
 }

@@ -131,7 +131,8 @@ export function GetReady({ me, reloadMe, hasPlan, hasRecording, onPlan }: Props)
           Write what you want to talk about. The next recording picks it up.
         </Item>
         <Item done={hasRecording} title={`Record a lesson with ${partner}`}>
-          Open the Meet call, turn on captions, and click the Verbatim button in Chrome's toolbar.{" "}
+          Open the Meet call, turn on captions, and click the Verbatim button in Chrome's toolbar or press
+          Alt+Shift+V. That starts the lesson with captions and audio.{" "}
           <Link href="/connect">Trouble connecting?</Link>
         </Item>
       </ol>

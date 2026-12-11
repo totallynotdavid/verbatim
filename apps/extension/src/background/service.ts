@@ -1,4 +1,4 @@
-import { browser } from "wxt/browser";
+import { type Browser, browser } from "wxt/browser";
 import {
   MAX_LINES_PER_APPEND,
   type CaptionLine,
@@ -433,6 +433,33 @@ function isMeetUrl(url: string | undefined): boolean {
   return url !== undefined && url.startsWith("https://meet.google.com/");
 }
 
+/**
+ * Starts the lesson with audio, or adds audio to a lesson already recording.
+ * Only a toolbar click or the `_execute_action` shortcut grants tab capture, so
+ * this is the one gesture that records the call.
+ */
+async function startFromToolbar(tab: Browser.tabs.Tab): Promise<void> {
+  const origin = (await loadAuth())?.origin ?? WEB_ORIGIN;
+  if (tab.id === undefined || !isMeetUrl(tab.url)) {
+    await browser.tabs.create({ url: origin });
+    return;
+  }
+  await audio.markArmed(tab.id);
+  if (connected(await loadAuth()) === null) {
+    await browser.tabs.create({ url: origin + CONNECT_PATH });
+    await broadcast(await loadRecord());
+    return;
+  }
+
+  const record = await loadRecord();
+  if (record.status === "recording") {
+    if (record.audio.status !== "recording") await beginAudio();
+  } else if (record.status === "idle" || (record.status === "error" && record.sessionId === null)) {
+    await broadcast(await startLesson(tab.id));
+  }
+  await broadcast(await loadRecord());
+}
+
 export function registerBackground(): void {
   browser.runtime.onMessage.addListener(
     (message: ContentMessage | BackgroundTargetMessage, sender, sendResponse) => {
@@ -493,17 +520,9 @@ export function registerBackground(): void {
     },
   );
 
-  // Toolbar invocation grants tab capture and may start audio mid-lesson.
+  // The toolbar icon and its shortcut both arrive here.
   browser.action.onClicked.addListener((tab) => {
-    void (async () => {
-      if (tab.id === undefined || !isMeetUrl(tab.url)) return;
-      await audio.markArmed(tab.id);
-      const record = await loadRecord();
-      if (record.status === "recording" && record.audio.status !== "recording") {
-        await beginAudio();
-      }
-      await broadcast(await loadRecord());
-    })();
+    void startFromToolbar(tab);
   });
 
   // Navigation revokes tab-capture grants.

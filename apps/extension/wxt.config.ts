@@ -39,7 +39,14 @@ export default defineConfig({
       host_permissions: sites,
       // Toolbar invocation grants tab capture. Overlay clicks do not.
       action: {
-        default_title: "Verbatim - allow audio recording for this call",
+        default_title: "Verbatim - start the lesson with audio (Alt+Shift+V)",
+      },
+      // The shortcut counts as a toolbar invocation, so it grants tab capture too.
+      commands: {
+        _execute_action: {
+          suggested_key: { default: "Alt+Shift+V" },
+          description: "Start the lesson with audio",
+        },
       },
       externally_connectable: { matches: sites },
     };

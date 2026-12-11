@@ -23,14 +23,15 @@ in the source tree.
    extension's own origin, in a separate page, because Chrome does not show
    microphone prompts in offscreen documents. Without it the recording holds the
    other participant but not you.
-4. Click the Verbatim toolbar icon once, in the Meet tab. Chrome allows tab
-   capture only on a tab where the user has invoked the extension, and a click
-   inside the injected panel does not count. The panel changes from "Click the
-   Verbatim toolbar icon once to allow audio recording." to "Audio ready for the
-   next lesson."
-5. Click **Start lesson**, talk, then **Stop lesson**. While recording the panel
-   says "Audio: this call and your microphone." and the toolbar icon carries a
-   red **REC** badge. Tab capture mutes the tab, so the extension routes the
+4. In the Meet tab, click the Verbatim toolbar icon or press **Alt+Shift+V**.
+   That one gesture starts the lesson with captions and audio. Chrome allows tab
+   capture only on a tab where the user has invoked the extension, through its
+   toolbar icon or its `_execute_action` shortcut; a click inside the injected
+   panel does not count. Chrome lets the user change the shortcut at
+   `chrome://extensions/shortcuts`.
+5. Talk, then click **Stop lesson** in the panel. While recording the panel says
+   "Audio: this call and your microphone." and the toolbar icon carries a red
+   **REC** badge. Tab capture mutes the tab, so the extension routes the
    captured audio back to your speakers.
 6. The lesson appears in the site's lesson list. A finished lesson has status
    `ready`, an `audio_key`, an `audio_duration_ms`, and an `audio_offset_ms`.
@@ -41,7 +42,9 @@ in the source tree.
 
 | Situation                                        | Behavior                                                                                                                                                                                   |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Toolbar icon not clicked before **Start lesson** | Captions are captured. The panel says "No audio: click the Verbatim toolbar icon to start recording this call." Clicking the icon then starts audio mid-lesson.                            |
+| Lesson started from the panel's **Start lesson** | Captions are captured. The panel says "No audio: press Alt+Shift+V or click the Verbatim toolbar icon to record this call." The icon or shortcut then starts audio mid-lesson.             |
+| Toolbar icon used before connecting              | The extension opens `/connect?from=extension`. The tab stays allowed for capture, so the panel's **Start lesson** then records audio too.                                                  |
+| Toolbar icon used outside Meet                   | The extension opens the site.                                                                                                                                                              |
 | Audio started late                               | `audioOffsetMs` holds the gap between the lesson start and the first audio sample.                                                                                                         |
 | Lesson ends with no recording                    | The lesson is closed as `incomplete` instead of `ready`.                                                                                                                                   |
 | Upload fails                                     | The recording is kept, the panel offers **Retry saving audio**, and the lesson stays `processing` until it uploads.                                                                        |

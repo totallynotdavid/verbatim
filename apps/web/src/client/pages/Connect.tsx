@@ -69,7 +69,7 @@ export function ConnectPage({ me }: { me: Me }) {
           <>
             <p>
               Connected (extension {state.version}). Open a Meet call with {me.partner?.name}, then click the
-              Verbatim button in the toolbar to record it. You can close this tab.
+              Verbatim button in the toolbar or press Alt+Shift+V to record it. You can close this tab.
             </p>
             {!me.standingConsent && (
               <p className="notice">

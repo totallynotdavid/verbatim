@@ -55,7 +55,7 @@ export function PrivacyPage() {
             <li>The captions Google Meet shows during the call, each with the speaker name Meet gives it.</li>
             <li>
               The call audio: the sound of the Meet tab and your microphone. Chrome records a tab only after
-              you click the extension's toolbar button on it.
+              you click the extension's toolbar button on it or press its shortcut.
             </li>
             <li>The notes the tutor writes on the lesson, and the interview questions and scores.</li>
             <li>The takes the student records to practise a line, and their pronunciation scores.</li>
@@ -74,7 +74,7 @@ export function PrivacyPage() {
             </li>
             <li>
               <code>tabCapture</code> and <code>offscreen</code> record the Meet tab's audio after you click
-              the toolbar button.
+              the toolbar button or press its shortcut.
             </li>
             <li>
               <code>tabs</code> and <code>alarms</code> open the connect page and keep sending captions while
