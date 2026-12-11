@@ -5,13 +5,17 @@ out/
 
 .turbo/
 
+.env
 .env.local
 .env*.local
+.dev.vars
 .convex/
 
 dist/
 build/
 *.tsbuildinfo
+
+__pycache__/
 
 .DS_Store
 *.log

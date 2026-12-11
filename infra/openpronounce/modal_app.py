@@ -1,40 +1,44 @@
-"""Deploy OpenPronounce's own container on Modal, unmodified.
+"""Serve OpenPronounce v0.3.0 on Modal behind Modal's proxy auth.
 
-Verbatim needs phoneme-level pronunciation scoring and there is no hosted
-OpenPronounce anywhere, so this deployment is a setup step a human has to do
-once. Nothing here is a fork: the image is built from the upstream `Dockerfile`
-exactly as it ships, and the only code is the few lines that start the server
-the image already contains.
-
-Why Modal rather than Fly.io Machines, which would also scale to zero: the
-OpenPronounce server has no authentication of its own, so whatever hosts it has
-to be the thing that gates it. Modal's proxy auth does that in front of the
-container, before one is even started, with no proxy of ours to write and
-maintain. See README.md in this directory for the Fly.io alternative and what it
-would cost you.
-
-Deploy:
-
-    git clone --depth 1 --branch v0.3.0 \
-        https://github.com/Halleck45/OpenPronounce.git
-    cp modal_app.py OpenPronounce/
-    cd OpenPronounce && modal deploy modal_app.py
-
-The first deploy builds a ~6 GB image (the Dockerfile downloads both Wav2Vec2
-checkpoints at build time so the container starts fast and needs no warm cache),
-which takes a while. Later deploys reuse it.
+The image mirrors upstream's CPU `Dockerfile` but installs from
+`requirements.lock`, resolved as of the v0.3.0 release. Upstream pins nothing,
+so its own Dockerfile resolves against whatever PyPI holds on the day of the
+build, and by 2026-12 that no longer resolves at all. Upstream's code is copied
+unmodified from a checkout named by OPENPRONOUNCE_SRC. See README.md.
 """
 
 import os
 import subprocess
+from pathlib import Path
 
 import modal
 
 PORT = 8000
+HERE = Path(__file__).parent
+SRC = Path(os.environ.get("OPENPRONOUNCE_SRC", HERE / "OpenPronounce"))
 
-# Use the Dockerfile from the OpenPronounce checkout.
-image = modal.Image.from_dockerfile(
-    os.environ.get("OPENPRONOUNCE_DOCKERFILE", "Dockerfile")
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("ffmpeg", "espeak-ng", "libsndfile1")
+    .env({"HF_HOME": "/models", "PYTHONDONTWRITEBYTECODE": "1"})
+    .uv_pip_install(
+        requirements=[str(HERE / "requirements.lock")],
+        extra_index_url="https://download.pytorch.org/whl/cpu",
+        extra_options="--index-strategy unsafe-best-match",
+    )
+    .add_local_dir(
+        SRC,
+        "/app",
+        copy=True,
+        ignore=[".git", "assets", "docs", "tests", "*.ipynb", "__pycache__"],
+    )
+    .run_commands(
+        "pip install --no-deps /app",
+        # Bake both Wav2Vec2 checkpoints into the image so a cold container
+        # starts without downloading 2.4 GB.
+        'python -c "from openpronounce.speech import _load_models; _load_models()"',
+        'python -c "from openpronounce.phones import _load_model; _load_model()"',
+    )
 )
 
 app = modal.App("verbatim-openpronounce")
@@ -53,13 +57,12 @@ app = modal.App("verbatim-openpronounce")
     # Stop billing after two idle minutes; checkpoints are baked into the image.
     scaledown_window=120,
     startup_timeout=300,
-    # Modal proxy auth gates the public server; Convex supplies the credentials.
+    # OpenPronounce has no auth of its own; Modal's proxy auth gates it.
     unauthenticated=False,
 )
 class OpenPronounce:
     @modal.enter()
     def start(self) -> None:
-        # Start the image entrypoint because @app.server owns the lifecycle.
         subprocess.Popen(
             ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", str(PORT)],
             cwd="/app",
