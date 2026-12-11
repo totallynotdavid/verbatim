@@ -88,9 +88,9 @@ in the source tree.
 | `WXT_CONVEX_URL` | `CONVEX_URL` from `packages/convex/.env.local` | Deployment the extension talks to. |
 | `WXT_WEB_ORIGIN` | `http://localhost:3000`                        | Site that hands over the token.    |
 
-`externally_connectable` in `wxt.config.ts` lists `http://localhost/*` only. Add
-the site's production origin there and rebuild before using the extension
-anywhere else.
+`externally_connectable` in `wxt.config.ts` lists `http://localhost/*` and the
+production site, `https://verbatim-olive.vercel.app/*`. A site on any other
+origin cannot hand over the token until it is added there.
 
 If Meet's Content-Security-Policy interferes with the WXT dev server's reload
 client, use `bun run build` and reload the extension in `chrome://extensions`.

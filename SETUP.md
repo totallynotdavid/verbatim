@@ -72,9 +72,19 @@ bunx convex env set AUTH_GOOGLE_SECRET <client-secret>
 bunx convex env set SITE_URL http://localhost:3000
 ```
 
-`SITE_URL` is the website's origin. Convex Auth validates sign-in redirects
-against it and the audio routes use it as their CORS origin. Set it to the
-production origin when you deploy.
+Convex Auth signs its session tokens with a key pair stored in `JWT_PRIVATE_KEY`
+and `JWKS`. Generate and set both once per deployment:
+
+```sh
+(umask 077; node scripts/auth-keys.mjs > auth-keys.env)
+bunx convex env set --from-file auth-keys.env
+rm auth-keys.env
+```
+
+A new pair signs out every existing session, so do not rerun it on a live
+deployment. `SITE_URL` is the website's origin. Convex Auth validates sign-in
+redirects against it and the audio routes use it as their CORS origin. Set it to
+the production origin when you deploy.
 
 ## 5. Point the website at the deployment
 
@@ -113,8 +123,9 @@ The extension ID is fixed by the `key` in
 that ID, so Chrome must show the same one.
 
 The build reads the Convex URL from `packages/convex/.env.local`. Set
-`WXT_CONVEX_URL` or `WXT_WEB_ORIGIN` to point it elsewhere. Off `localhost`, add
-the site's origin to `externally_connectable` in the same config file.
+`WXT_CONVEX_URL` or `WXT_WEB_ORIGIN` to point it elsewhere. On an origin other
+than `localhost` or the production site, add it to `externally_connectable` in
+the same config file.
 
 ## 8. Record a first lesson
 
@@ -127,6 +138,34 @@ the site's origin to `externally_connectable` in the same config file.
 
 [docs/capture.md](docs/capture.md) explains each step and what the panel says
 when one is missed.
+
+## Production
+
+The site runs on Vercel at `https://verbatim-olive.vercel.app` against the
+Convex production deployment `adorable-dragon-564`.
+
+- The Vercel project's root directory is `apps/web`. A push to `master` builds
+  it with [`apps/web/vercel.json`](apps/web/vercel.json): `convex deploy` pushes
+  the functions to production and then runs the Next.js build with
+  `NEXT_PUBLIC_CONVEX_URL` set to the production URL. A push that changes
+  nothing under `apps/web`, `packages` or `bun.lock` skips the build. Preview
+  builds are skipped.
+- Vercel holds one variable, `CONVEX_DEPLOY_KEY`, a production deploy key from
+  the Convex dashboard (or `bunx convex deploy-key create --prod`).
+- The production deployment has its own environment: step 4's variables with
+  `--prod`, `SITE_URL` set to the site's origin, and a separate key pair.
+- The Google OAuth client lists the production redirect URI,
+  `https://adorable-dragon-564.convex.site/api/auth/callback/google`, beside the
+  dev one.
+- The OAuth consent screen is in **Testing**, so only accounts listed as test
+  users under **Google Auth Platform → Audience** can sign in. Publishing needs
+  a home page and a privacy policy on an authorized domain.
+- To build the extension for production, from `apps/extension`:
+
+  ```sh
+  WXT_CONVEX_URL=https://adorable-dragon-564.convex.cloud \
+  WXT_WEB_ORIGIN=https://verbatim-olive.vercel.app bun run build
+  ```
 
 ## Optional: pronunciation workers
 

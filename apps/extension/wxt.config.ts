@@ -49,9 +49,9 @@ export default defineConfig({
 		action: {
 			default_title: "Verbatim - allow audio recording for this call",
 		},
-		// Add the production origin here before shipping.
+		// Sites allowed to hand the extension its token.
 		externally_connectable: {
-			matches: ["http://localhost/*"],
+			matches: ["http://localhost/*", "https://verbatim-olive.vercel.app/*"],
 		},
 	},
 
