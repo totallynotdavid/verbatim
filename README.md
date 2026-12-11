@@ -10,7 +10,7 @@ call. A Next.js site, backed by Convex, is where the pair reviews, annotates and
 studies.
 
 ```sh
-git clone https://github.com/totallynotdavid/verbatim.git && cd verbatim
+git clone https://github.com/risinghq/verbatim.rising.sh.git && cd verbatim.rising.sh
 bun install
 bun run dev
 ```
