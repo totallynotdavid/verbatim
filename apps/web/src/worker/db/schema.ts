@@ -302,6 +302,8 @@ export const runs = sqliteTable(
     predictionId: text("prediction_id"),
     wordsRead: integer("words_read"),
     suggestionsCreated: integer("suggestions_created"),
+    /** R2 key of the run's HeardWord[] JSON; null until complete or after the recording is replaced. */
+    wordsKey: text("words_key"),
     error: text(),
     completedAt: integer("completed_at"),
   },

@@ -57,7 +57,7 @@ POST /api/runs/:id/cancel     → { status }
 POST /api/lessons/:id/runs ──▶ queue: submit-run ──▶ Replicate
                                                       │ fetches  GET /scoring/audio
                                                       ▼
-            suggestions ◀── saveSuggestions ◀── POST /scoring/whisperx
+  suggestions, words.json ◀── saveResults ◀── POST /scoring/whisperx
 ```
 
 1. `startRun` inserts a `runs` row (`queued`) and sends two jobs to the queue:
@@ -72,9 +72,10 @@ POST /api/lessons/:id/runs ──▶ queue: submit-run ──▶ Replicate
    for the `completed` event. It sends `Cancel-After: 15m`.
 3. Replicate fetches the audio, then posts the prediction to
    `/scoring/whisperx`. The first delivery moves the run to `scoring`.
-4. `flagWords` turns the aligned words into drafts and `saveSuggestions` writes
-   them. The run ends `complete` with `wordsRead` and `suggestionsCreated`. The
-   raw output is not stored.
+4. `flagWords` turns the aligned words into drafts and `saveResults` writes
+   them, with every heard word to R2 ([Heard words](#heard-words)). The run ends
+   `complete` with `wordsRead` and `suggestionsCreated`. The rest of the raw
+   output is not stored.
 
 A prediction that did not succeed, or returned no aligned segments, fails the
 run with a message that says which. A run that has not reported back within 30
@@ -101,11 +102,32 @@ when:
 Words are ranked lowest score first, and at most `MAX_SUGGESTIONS_PER_RUN` (40)
 become drafts. A draft anchors to the word's character range when the word
 appears in the caption text on a word boundary, and is line-level otherwise.
-`saveSuggestions` skips any span that already has a suggestion, confirmed or
+`saveResults` skips any span that already has a suggestion, confirmed or
 dismissed, or a note, so a second run proposes only new spans.
 
 The score is the aligner's confidence that it placed the word. It is not a
 pronunciation grade.
+
+### Heard words
+
+`saveResults` writes every word of every segment, both speakers, to R2 at
+`runs/<runId>/words.json` and records the key in `runs.words_key`. Each entry is
+a `HeardWord` from the contract:
+
+```json
+{ "word": "went", "startMs": 2300, "endMs": 2600, "score": 0.9 }
+```
+
+Times are on the lesson clock (`audioOffsetMs` added). A word WhisperX did not
+place takes the previous word's end, and its `score` is null; a word without an
+`end` ends at its start.
+
+`GET /api/lessons/:id` gives both members `heardWordsUrl`, the
+`/api/runs/<runId>/words` URL of the latest complete run that has words, or
+null. The Reading tab marks passages from it
+([lessons.md](lessons.md#reading-review)). Uploading a new recording deletes the
+lesson's word files and clears `words_key`, because their times belong to the
+old recording.
 
 ### Reviewing drafts
 

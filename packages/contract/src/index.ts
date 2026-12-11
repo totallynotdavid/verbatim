@@ -34,6 +34,9 @@ export const RETRY_TYPES: readonly AnnotationType[] = ["pronunciation", "filler"
 /** Longest text OpenPronounce scores against one take. */
 export const MAX_SCORED_TEXT_LENGTH = 600;
 
+/** WhisperX scores below this mark a word as unclearly said. */
+export const UNCLEAR_WORD_SCORE = 0.35;
+
 /** A correction is a phrase the student says in one take, so it stays short. */
 export const MAX_CORRECTION_LENGTH = MAX_SCORED_TEXT_LENGTH;
 
@@ -189,6 +192,9 @@ export type LessonSummary = {
 
 export type AudioRef = { url: string; durationMs: number | null; offsetMs: number };
 
+/** A word WhisperX heard in the recording, timed on the lesson clock. */
+export type HeardWord = { word: string; startMs: number; endMs: number; score: number | null };
+
 /** The tutor's recording of how to say a noted line. */
 export type ModelTake = { url: string; durationMs: number };
 
@@ -304,6 +310,8 @@ export type Review = {
     viewerRole: Role;
   };
   audio: AudioRef | null;
+  /** JSON HeardWord[] of the latest complete analysis; null when none. */
+  heardWordsUrl: string | null;
   agenda: AgendaItemView[];
   lines: LineView[];
   annotations: AnnotationView[];

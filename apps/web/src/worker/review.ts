@@ -5,6 +5,7 @@ import { agendaOf } from "./agenda";
 import { modelTake } from "./annotations";
 import { lessonAudio } from "./cards";
 import type { Db } from "./db/client";
+import { heardWordsUrl } from "./scoring";
 import { annotations, lines, questions, runs, segments, suggestions, users } from "./db/schema";
 import type { User } from "./users";
 
@@ -50,6 +51,7 @@ export async function getReview(db: Db, user: User, lessonId: string): Promise<R
       viewerRole: isTutor ? "tutor" : "student",
     },
     audio: lessonAudio(lesson),
+    heardWordsUrl: await heardWordsUrl(db, lesson.id),
     agenda: await agendaOf(db, user, lesson.id),
     lines: lineRows.map((line) => ({
       id: line.id,

@@ -21,5 +21,5 @@ scoring.get(SCORING_AUDIO_PATH, async (c) => {
 scoring.post(SCORING_CALLBACK_PATH, async (c) => {
   const runId = await authorizeRun(c.env, new URL(c.req.url), "callback");
   if (runId instanceof Response) return runId;
-  return acceptPrediction(connect(c.env), runId, c.req.raw);
+  return acceptPrediction(connect(c.env), c.env.AUDIO, runId, c.req.raw);
 });

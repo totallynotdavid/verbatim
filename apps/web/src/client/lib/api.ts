@@ -3,6 +3,7 @@ import type {
   AnnotationType,
   ApiToken,
   Difficulty,
+  HeardWord,
   InvitePreview,
   IssuedToken,
   LessonSummary,
@@ -67,6 +68,8 @@ export const api = {
 
   lessons: () => request<LessonSummary[]>("/lessons"),
   review: (id: string) => request<Review>(`/lessons/${id}`),
+  /** Takes Review.heardWordsUrl, which names the full /api path. */
+  heardWords: (url: string) => request<HeardWord[]>(url.replace(/^\/api/, "")),
   planLesson: (title: string | null) => request<{ id: string }>("/lessons/plan", "POST", { title }),
   renameLesson: (id: string, title: string | null) => request<void>(`/lessons/${id}`, "PATCH", { title }),
   removePlan: (id: string) => request<void>(`/lessons/${id}`, "DELETE"),

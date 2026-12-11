@@ -11,6 +11,7 @@ import { batch, type Db } from "./db/client";
 import { agendaItems, annotations, lessons, lines, users } from "./db/schema";
 import { conflict, notFound, Refused } from "./errors";
 import { practiceAudioKeys } from "./practice";
+import { forgetRunWords } from "./scoring";
 import { audioTypeOf, putAudio, serveObject } from "./storage";
 
 /** About an hour of compressed speech. */
@@ -213,7 +214,11 @@ export async function attachAudio(
       status: "ready",
     })
     .where(eq(lessons.id, lesson.id));
-  if (lesson.audioKey) await bucket.delete(lesson.audioKey);
+  if (lesson.audioKey) {
+    await bucket.delete(lesson.audioKey);
+    // Their timings belong to the old recording.
+    await forgetRunWords(db, bucket, lesson.id);
+  }
   return "ready";
 }
 

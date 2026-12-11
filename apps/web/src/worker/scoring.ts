@@ -1,6 +1,6 @@
-import { and, eq, inArray } from "drizzle-orm";
-import type { AnnotationType, RunStatus } from "@verbatim/contract";
-import { tutorLesson } from "./access";
+import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { UNCLEAR_WORD_SCORE, type AnnotationType, type HeardWord, type RunStatus } from "@verbatim/contract";
+import { ownLesson, tutorLesson } from "./access";
 import { insertAnnotation, lessonLine, normalizeNote, normalizeRange } from "./annotations";
 import { safeEqualText, sign } from "./crypto";
 import { batch, type Db } from "./db/client";
@@ -29,7 +29,7 @@ const REPLICATE_CANCEL_AFTER = "15m";
 export const RUN_TIMEOUT_MS = 30 * 60_000;
 
 /** WhisperX alignment threshold for tutor review, not a pronunciation grade. */
-const LOW_CONFIDENCE = 0.35;
+const LOW_CONFIDENCE = UNCLEAR_WORD_SCORE;
 /** Short words align too noisily to review. */
 const MIN_WORD_LENGTH = 2;
 /** A run proposes at most this many words, lowest confidence first. */
@@ -48,7 +48,7 @@ const runToken = (purpose: "audio" | "callback", runId: string, secret: string) 
 
 // --- WhisperX output -------------------------------------------------------
 
-type AlignedWord = { word?: unknown; start?: unknown; score?: unknown };
+type AlignedWord = { word?: unknown; start?: unknown; end?: unknown; score?: unknown };
 type AlignedSegment = { words?: unknown };
 type LineBounds = { id: string; text: string; startMs: number; endMs: number; speakerId: string | null };
 type Draft = { lineId: string; word: string; confidence: number; charStart?: number; charEnd?: number };
@@ -143,6 +143,33 @@ export function flagWords(input: {
     });
   }
   return { drafts, wordsRead };
+}
+
+/**
+ * Every word of a WhisperX payload on the lesson clock. A word WhisperX could
+ * not place takes the previous word's end and no score.
+ */
+export function heardWords(segments: readonly AlignedSegment[], audioOffsetMs: number): HeardWord[] {
+  const heard: HeardWord[] = [];
+  let lastMs = audioOffsetMs;
+  for (const segment of segments) {
+    if (!Array.isArray(segment.words)) continue;
+    for (const raw of segment.words as AlignedWord[]) {
+      if (typeof raw.word !== "string" || raw.word.trim() === "") continue;
+      const start = isFiniteNumber(raw.start) ? raw.start : null;
+      const startMs = start === null ? lastMs : Math.round(start * 1000) + audioOffsetMs;
+      const endMs =
+        start !== null && isFiniteNumber(raw.end) ? Math.round(raw.end * 1000) + audioOffsetMs : startMs;
+      heard.push({
+        word: raw.word.trim(),
+        startMs,
+        endMs: Math.max(startMs, endMs),
+        score: start !== null && isFiniteNumber(raw.score) ? raw.score : null,
+      });
+      lastMs = Math.max(startMs, endMs);
+    }
+  }
+  return heard;
 }
 
 /** The tutor-editable note stored with a suggestion. */
@@ -352,7 +379,12 @@ export async function serveRunAudio(env: Env, db: Db, runId: string, request: Re
  * Takes Replicate's final prediction. A repeat or late delivery is
  * acknowledged and changes nothing.
  */
-export async function acceptPrediction(db: Db, runId: string, request: Request): Promise<Response> {
+export async function acceptPrediction(
+  db: Db,
+  bucket: R2Bucket,
+  runId: string,
+  request: Request,
+): Promise<Response> {
   const run = await db.select({ id: runs.id }).from(runs).where(eq(runs.id, runId)).get();
   if (!run) return new Response("not-found", { status: 404 });
 
@@ -362,12 +394,13 @@ export async function acceptPrediction(db: Db, runId: string, request: Request):
   } catch {
     return new Response("bad-request", { status: 400 });
   }
-  await settlePrediction(db, runId, prediction);
+  await settlePrediction(db, bucket, runId, prediction);
   return new Response("ok");
 }
 
 async function settlePrediction(
   db: Db,
+  bucket: R2Bucket,
   runId: string,
   prediction: { status?: unknown; output?: unknown; error?: unknown },
 ): Promise<void> {
@@ -395,14 +428,22 @@ async function settlePrediction(
   }
   // Only the first delivery moves the run on to scoring.
   if (await moveRun(db, runId, ["transcribing"], { status: "scoring" }))
-    await saveSuggestions(db, runId, segments);
+    await saveResults(db, bucket, runId, segments);
 }
 
 /** The deduplication key of a transcript span. */
 const spanKey = (lineId: string, charStart: number | null, charEnd: number | null) =>
   charStart === null || charEnd === null ? `${lineId}:line` : `${lineId}:${charStart}:${charEnd}`;
 
-async function saveSuggestions(db: Db, runId: string, segments: AlignedSegment[]): Promise<void> {
+const runWordsKey = (runId: string) => `runs/${runId}/words.json`;
+
+/** Stores the heard words and the suggestions, then completes the run. */
+async function saveResults(
+  db: Db,
+  bucket: R2Bucket,
+  runId: string,
+  segments: AlignedSegment[],
+): Promise<void> {
   const context = await db
     .select({ lesson: lessons })
     .from(runs)
@@ -435,6 +476,10 @@ async function saveSuggestions(db: Db, runId: string, segments: AlignedSegment[]
     [...existing, ...notes].map((span) => spanKey(span.lineId, span.charStart, span.charEnd)),
   );
   const textOf = new Map(lineRows.map((line) => [line.id, line.text]));
+  const wordsKey = runWordsKey(runId);
+  await bucket.put(wordsKey, JSON.stringify(heardWords(segments, lesson.audioOffsetMs ?? 0)), {
+    httpMetadata: { contentType: "application/json" },
+  });
   const now = Date.now();
   const inserts = [];
   for (const draft of drafts) {
@@ -461,9 +506,46 @@ async function saveSuggestions(db: Db, runId: string, segments: AlignedSegment[]
     ...inserts,
     db
       .update(runs)
-      .set({ status: "complete", wordsRead, suggestionsCreated: inserts.length, completedAt: now })
+      .set({ status: "complete", wordsRead, suggestionsCreated: inserts.length, wordsKey, completedAt: now })
       .where(and(eq(runs.id, runId), eq(runs.status, "scoring"))),
   ]);
+}
+
+/** A run's heard words, for either member of the lesson. Each run's words never change. */
+export async function serveRunWords(
+  db: Db,
+  bucket: R2Bucket,
+  user: User,
+  runId: string,
+  request: Request,
+): Promise<Response> {
+  const run = await db.select().from(runs).where(eq(runs.id, runId)).get();
+  if (!run) throw notFound("Analysis run not found");
+  await ownLesson(db, user, run.lessonId);
+  if (run.wordsKey === null) throw notFound("This analysis has no words");
+  return serveObject(bucket, run.wordsKey, request, "private, max-age=86400, immutable");
+}
+
+/** The words URL of the lesson's latest complete analysis. */
+export async function heardWordsUrl(db: Db, lessonId: string): Promise<string | null> {
+  const run = await db
+    .select({ id: runs.id })
+    .from(runs)
+    .where(and(eq(runs.lessonId, lessonId), eq(runs.status, "complete"), isNotNull(runs.wordsKey)))
+    .orderBy(desc(runs.completedAt))
+    .get();
+  return run ? `/api/runs/${run.id}/words` : null;
+}
+
+/** Drops the words of every run of a lesson whose recording was replaced. */
+export async function forgetRunWords(db: Db, bucket: R2Bucket, lessonId: string): Promise<void> {
+  const stale = await db
+    .select({ wordsKey: runs.wordsKey })
+    .from(runs)
+    .where(and(eq(runs.lessonId, lessonId), isNotNull(runs.wordsKey)));
+  if (stale.length === 0) return;
+  await db.update(runs).set({ wordsKey: null }).where(eq(runs.lessonId, lessonId));
+  await bucket.delete(stale.map((run) => run.wordsKey!));
 }
 
 // --- Suggestions -----------------------------------------------------------

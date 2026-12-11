@@ -55,7 +55,7 @@ import { checkPractice, MAX_PRACTICE_BYTES, removePractice, savePractice, serveP
 import { checkRetry, MAX_RETRY_BYTES, removeRetry, saveRetry, serveRetry } from "../retries";
 import { getReview } from "../review";
 import type { Grade } from "../scheduling";
-import { cancelRun, confirmSuggestion, dismissSuggestion, startRun } from "../scoring";
+import { cancelRun, confirmSuggestion, dismissSuggestion, serveRunWords, startRun } from "../scoring";
 import { requireSession, requireUser, type AppEnv } from "../session";
 import { declaredSize } from "../storage";
 import { getTrends } from "../trends";
@@ -386,6 +386,10 @@ api.post("/lessons/:id/runs", async (c) =>
     await startRun(c.env, connect(c.env), c.get("user"), c.req.param("id"), new URL(c.req.url).origin),
     201,
   ),
+);
+
+api.get("/runs/:id/words", (c) =>
+  serveRunWords(connect(c.env), c.env.AUDIO, c.get("user"), c.req.param("id"), c.req.raw),
 );
 
 api.post("/runs/:id/cancel", async (c) =>

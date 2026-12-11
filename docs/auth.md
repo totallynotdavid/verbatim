@@ -118,6 +118,17 @@ which changes when it is re-recorded, so it is sent with
 `private, max-age=86400, immutable`. A practice take never changes and is sent
 with the same header.
 
+The words an analysis heard ([scoring.md](scoring.md#heard-words)) are served
+the same way, to either member of the run's lesson:
+
+```text
+GET /api/runs/<runId>/words
+```
+
+A run's words never change, so they are sent with
+`private, max-age=86400, immutable`. They get 404 when the run has no words,
+including after a new recording replaced the one they were heard in.
+
 ## API tokens
 
 The extension and scripts call the API with a bearer token instead of the cookie

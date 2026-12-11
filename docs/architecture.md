@@ -110,7 +110,7 @@ users ─┬─ partner_id ─▶ users
 | `retry_scores`   | OpenPronounce's result for one take.                                                                                                                                                                  |
 | `questions`      | The question bank: topic, difficulty, prompt, tags.                                                                                                                                                   |
 | `segments`       | Transcript lines where the student answered one question, with the tutor's rubric.                                                                                                                    |
-| `runs`           | One WhisperX analysis of a lesson: status, prediction id, counts, error.                                                                                                                              |
+| `runs`           | One WhisperX analysis of a lesson: status, prediction id, counts, error, `words_key`.                                                                                                                 |
 | `suggestions`    | A flagged word waiting for the tutor: note, range, confidence, `status`, and once confirmed the `annotation_id`.                                                                                      |
 
 Rows hold R2 keys, never URLs. Audio is read only through the routes in

@@ -58,6 +58,10 @@ export function PrivacyPage() {
               you click the extension's toolbar button on it or press its shortcut.
             </li>
             <li>The notes the tutor writes on the lesson, and the interview questions and scores.</li>
+            <li>
+              When the tutor analyses a lesson, the words WhisperX heard in its recording, each with its time
+              and how sure the model was.
+            </li>
             <li>A recording the author of a note makes of how its words should sound.</li>
             <li>The takes the student records to practise a line, and their pronunciation scores.</li>
             <li>
@@ -110,7 +114,7 @@ export function PrivacyPage() {
           <ul>
             <li>
               Deleting a note, a practice take or a question removes it at once, with its recordings. A lesson
-              recording that is replaced is deleted.
+              recording that is replaced is deleted, with the words heard in it.
             </li>
             <li>Write to {mail} to delete your account. We delete it with your lessons and recordings.</li>
           </ul>

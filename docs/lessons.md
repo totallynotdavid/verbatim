@@ -159,24 +159,37 @@ requests.
 The **Reading** tab compares each reading on the agenda with what the student
 said ([`ReadingPanel.tsx`](../apps/web/src/client/review/ReadingPanel.tsx),
 [`reading.ts`](../apps/web/src/client/lib/reading.ts)). It aligns the passage's
-words to the words of the student's lines, or of every line when the student has
-none, with the word alignment in
+words with the word alignment in
 [`align.ts`](../apps/web/src/client/lib/align.ts). Talk before and after the
-reading costs nothing.
+reading costs nothing. The words it aligns against come from one of two sources:
+
+- **The recording**, when the lesson has an analysis with heard words
+  ([scoring.md](scoring.md#heard-words)). The tab uses the words WhisperX heard
+  within 1.5 seconds of the student's lines, or of every line when the student
+  has none.
+- **The captions** of the student's lines, or of every line when the student has
+  none. The tab uses them when no analysis has run, while the words load, and
+  when they fail to load.
 
 Each sentence of the passage shows:
 
-- its words marked **misheard** (the captions hold another word, shown on hover)
-  or **missed** (the captions hold nothing for it);
-- **Play**, which plays the recording from the first to the last line the
-  sentence was heard in;
+- its words marked **misheard** (the source holds another word, shown on hover),
+  **missed** (the source holds nothing for it), or, from the recording only,
+  **unclear** (said as written, with an alignment score below
+  `UNCLEAR_WORD_SCORE`, 0.35, in the contract);
+- **Play**, which plays the recording over the sentence: from its first to its
+  last heard word, or from the first to the last caption line it was heard in;
 - **Note**, which opens the composer on the line holding most of the sentence,
   anchored to those words, typed `pronunciation`, with the passage sentence as
   the better wording. The student's retry is scored against that sentence
   ([study-loop.md](study-loop.md));
 - **Show line**, which moves the transcript to that line.
 
-The marks compare text with Meet's captions, not with the sound. A misheard mark
-can be a caption error, so the tab asks the tutor to listen before noting it.
-When under 30% of a passage's words appear in the captions, the tab says the
-passage was likely not read in this lesson and shows it plain.
+A note anchors where the captions place the sentence, or else on the line
+nearest the heard words. A sentence is placed only when at least one of its
+words was heard as written.
+
+Caption marks compare text with Meet's captions, not with the sound. A misheard
+mark can be a caption error, so the tab asks the tutor to listen before noting
+it. When under 30% of a passage's words were heard, the tab says the passage was
+likely not read in this lesson and shows it plain.

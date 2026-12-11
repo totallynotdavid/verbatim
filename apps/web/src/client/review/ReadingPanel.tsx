@@ -1,18 +1,47 @@
 import { useMemo } from "react";
-import type { AgendaItemView, Review } from "@verbatim/contract";
-import { readPassage, type ReadSentence, type SpokenLine } from "../lib/reading";
+import type { AgendaItemView, HeardWord, Review } from "@verbatim/contract";
+import { api } from "../lib/api";
+import {
+  readPassage,
+  readPassageFromAudio,
+  type ReadSentence,
+  type ReadWord,
+  type SpokenLine,
+} from "../lib/reading";
 import type { ClipPlayer } from "../lib/useClipPlayer";
+import { useResource } from "../lib/useResource";
 import { Empty } from "../ui";
 import type { Composer } from "./Transcript";
 
-/** Each reading on the agenda, lined up with what the captions heard while the student read it. */
-export function ReadingPanel(props: {
+type PanelProps = {
   review: Review;
   player: ClipPlayer;
   onNote: (composer: Composer) => void;
   onJump: (lineId: string) => void;
-}) {
-  const { review } = props;
+};
+
+/**
+ * Each reading on the agenda, lined up with what was heard while the student read it: the
+ * recording's WhisperX words once an analysis has run, the captions until then.
+ */
+export function ReadingPanel(props: PanelProps) {
+  const url = props.review.heardWordsUrl;
+  return url === null ? (
+    <Readings {...props} heard={null} />
+  ) : (
+    <HeardReadings key={url} url={url} {...props} />
+  );
+}
+
+/** Shows the caption marks while the words load, and keeps them if the words fail to load. */
+function HeardReadings(props: PanelProps & { url: string }) {
+  const { url, ...rest } = props;
+  const words = useResource(() => api.heardWords(url));
+  return <Readings {...rest} heard={words.data} />;
+}
+
+function Readings(props: PanelProps & { heard: readonly HeardWord[] | null }) {
+  const { review, heard } = props;
   const readings = review.agenda.filter((item) => item.kind === "reading" && item.body);
   const spoken = useMemo(() => {
     const student = review.lines.filter((line) => line.speakerId === review.lesson.studentId);
@@ -28,10 +57,18 @@ export function ReadingPanel(props: {
   }
   return (
     <div className="stack">
-      <p className="muted">
-        Marks compare the passage with the captions Meet wrote, not with the sound. A word marked misheard may
-        be a caption error, so listen before you note it.
-      </p>
+      {heard === null ? (
+        <p className="muted">
+          Marks compare the passage with the captions Meet wrote, not with the sound. A word marked misheard
+          may be a caption error, so listen before you note it.
+          {review.analysis && " Find likely slips on the Suggestions tab to mark it from the recording."}
+        </p>
+      ) : (
+        <p className="muted">
+          Marks compare the passage with what WhisperX heard in the recording. A word marked unclear was said
+          as written but did not come through clearly, so listen before you note it.
+        </p>
+      )}
       {readings.map((item) => (
         <PassageReview key={item.id} item={item} spoken={spoken} {...props} />
       ))}
@@ -42,12 +79,20 @@ export function ReadingPanel(props: {
 function PassageReview(props: {
   item: AgendaItemView;
   spoken: readonly SpokenLine[];
+  heard: readonly HeardWord[] | null;
   player: ClipPlayer;
   onNote: (composer: Composer) => void;
   onJump: (lineId: string) => void;
 }) {
-  const { item, spoken, player } = props;
-  const reading = useMemo(() => readPassage(item.body ?? "", spoken), [item.body, spoken]);
+  const { item, spoken, heard, player } = props;
+  const reading = useMemo(
+    () =>
+      heard === null
+        ? readPassage(item.body ?? "", spoken)
+        : readPassageFromAudio(item.body ?? "", heard, spoken),
+    [item.body, spoken, heard],
+  );
+  const source = heard === null ? "captions" : "recording";
 
   return (
     <section className="note stack-sm" aria-label={item.text}>
@@ -55,7 +100,8 @@ function PassageReview(props: {
       {!reading.found ? (
         <>
           <p className="muted">
-            The captions do not hold this passage, so it was likely not read in this lesson.
+            {source === "captions" ? "The captions do not hold" : "The recording does not hold"} this passage,
+            so it was likely not read in this lesson.
           </p>
           <p className="reading-body">{item.body}</p>
         </>
@@ -63,6 +109,11 @@ function PassageReview(props: {
         <>
           <p className="muted">
             {reading.heard} of {reading.total} words heard as written ·{" "}
+            {heard !== null && (
+              <>
+                <span className="read-word unclear">unclear</span> ·{" "}
+              </>
+            )}
             <span className="read-word misheard">misheard</span> ·{" "}
             <span className="read-word missed">missed</span>
           </p>
@@ -74,7 +125,7 @@ function PassageReview(props: {
               return (
                 <li key={key} className="read-sentence stack-sm">
                   <p>
-                    <SentenceText sentence={sentence} />
+                    <SentenceText sentence={sentence} source={source} />
                   </p>
                   <div className="row">
                     {span && player.status === "ready" && player.available(span) && (
@@ -123,7 +174,14 @@ function PassageReview(props: {
   );
 }
 
-function SentenceText({ sentence }: { sentence: ReadSentence }) {
+function wordTitle(word: ReadWord, source: "captions" | "recording"): string {
+  const who = source === "captions" ? "Captions" : "WhisperX";
+  if (word.mark === "missed") return `Not in the ${source}`;
+  if (word.mark === "misheard") return `${who} heard “${word.heard}”`;
+  return `Said as written, model confidence ${Math.round((word.score ?? 0) * 100)}%`;
+}
+
+function SentenceText({ sentence, source }: { sentence: ReadSentence; source: "captions" | "recording" }) {
   const pieces: React.ReactNode[] = [];
   let at = 0;
   for (const word of sentence.words) {
@@ -133,11 +191,7 @@ function SentenceText({ sentence }: { sentence: ReadSentence }) {
       word.mark === "heard" ? (
         text
       ) : (
-        <span
-          key={word.start}
-          className={`read-word ${word.mark}`}
-          title={word.mark === "misheard" ? `Captions heard “${word.heard}”` : "Not in the captions"}
-        >
+        <span key={word.start} className={`read-word ${word.mark}`} title={wordTitle(word, source)}>
           {text}
         </span>
       ),

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { DueCard, Review } from "@verbatim/contract";
-import { audioBytes, ORIGIN, pair, recordedLesson, runJob, send } from "./helpers";
+import type { DueCard, HeardWord, Review } from "@verbatim/contract";
+import { audioBytes, ORIGIN, pair, recordedLesson, runJob, send, signUp } from "./helpers";
 
 const REPLICATE = "https://api.replicate.com/v1/predictions";
 
@@ -54,7 +54,7 @@ describe("lesson analysis", () => {
           {
             words: [
               { word: "I", start: 2.1, score: 0.1 },
-              { word: "went", start: 2.3, score: 0.9 },
+              { word: "went", start: 2.3, end: 2.6, score: 0.9 },
               { word: "library,", start: 2.9, score: 0.2 },
               { word: "read", start: 5.1, score: 0.1 },
             ],
@@ -79,6 +79,18 @@ describe("lesson analysis", () => {
     expect(suggestion).toMatchObject({ lineId: lineIds[1], charStart: 14, charEnd: 21, confidence: 0.2 });
     expect((await student.call<Review>(`/api/lessons/${lessonId}`)).analysis).toBeNull();
 
+    // Both members read every heard word on the lesson clock; a word without an end ends where it starts.
+    const wordsUrl = `/api/runs/${runId}/words`;
+    expect(review.heardWordsUrl).toBe(wordsUrl);
+    expect((await student.call<Review>(`/api/lessons/${lessonId}`)).heardWordsUrl).toBe(wordsUrl);
+    expect(await student.call<HeardWord[]>(wordsUrl)).toEqual([
+      { word: "I", startMs: 2100, endMs: 2100, score: 0.1 },
+      { word: "went", startMs: 2300, endMs: 2600, score: 0.9 },
+      { word: "library,", startMs: 2900, endMs: 2900, score: 0.2 },
+      { word: "read", startMs: 5100, endMs: 5100, score: 0.1 },
+    ]);
+    expect(await (await signUp()).status(wordsUrl)).toBe(403);
+
     // A finished run no longer exposes its recording.
     expect((await send(pathOf(input.audio_file))).status).toBe(404);
 
@@ -88,6 +100,15 @@ describe("lesson analysis", () => {
     expect(await tutor.status(`/api/suggestions/${suggestion!.id}/dismiss`, "POST")).toBe(409);
     const queue = await student.call<{ due: DueCard[] }>("/api/cards/due");
     expect(queue.due.map((card) => card.annotation.note)).toEqual(["Stress the first syllable."]);
+
+    // A new recording makes the old timings meaningless.
+    const replaced = await tutor.send(`/api/lessons/${lessonId}/audio?durationMs=6000`, {
+      method: "PUT",
+      raw: { body: audioBytes(2048), type: "audio/webm" },
+    });
+    expect(replaced.status).toBe(200);
+    expect((await tutor.call<Review>(`/api/lessons/${lessonId}`)).heardWordsUrl).toBeNull();
+    expect(await tutor.status(wordsUrl)).toBe(404);
   });
 
   it("fails a run Replicate refuses", async () => {

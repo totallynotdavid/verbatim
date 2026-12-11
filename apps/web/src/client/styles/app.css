@@ -979,6 +979,12 @@
     color: var(--label-yellow-text);
   }
 
+  .read-word.unclear {
+    text-decoration: underline wavy var(--label-yellow-text);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
   .read-word.missed {
     color: var(--label-red-text);
     text-decoration: line-through;
