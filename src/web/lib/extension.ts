@@ -1,10 +1,14 @@
+import type { ExtensionMessage, ExtensionReply } from "../../shared/model";
+
 /** The ID Chrome derives from the `key` in wxt.config.ts. */
 export const EXTENSION_ID = "lekedgolgpdocenlpjgmmcbmgphjmjje";
 
-type Reply = { ok: true; extensionVersion: string } | { ok: false; error: string };
-
 type ChromeRuntime = {
-  sendMessage: (id: string, message: unknown, callback: (reply: Reply | undefined) => void) => void;
+  sendMessage: (
+    id: string,
+    message: ExtensionMessage,
+    callback: (reply: ExtensionReply | undefined) => void,
+  ) => void;
   lastError?: { message?: string };
 };
 
@@ -14,7 +18,7 @@ function runtime(): ChromeRuntime | null {
   return chrome?.runtime?.sendMessage ? chrome.runtime : null;
 }
 
-function send(message: unknown): Promise<Reply> {
+function send(message: ExtensionMessage): Promise<ExtensionReply> {
   const chrome = runtime();
   if (!chrome)
     return Promise.resolve({ ok: false, error: "The extension is not installed in this browser." });

@@ -6,9 +6,6 @@ export const CONNECT_PATH = "/connect";
 
 export const FLUSH_INTERVAL_MS = 4000;
 
-/** Matches the site's per-request line limit. */
-export const MAX_BATCH = 50;
-
 export const OFFSCREEN_URL = "/offscreen.html";
 
 export const MIC_PERMISSION_URL = "/mic-permission.html";

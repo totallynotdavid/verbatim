@@ -1,4 +1,4 @@
-import type { FinalizedLine } from "../shared/protocol";
+import type { CaptionLine } from "../../shared/model";
 
 /** Prevents in-place caption edits from becoming separate transcript lines. */
 const SETTLE_MS = 1500;
@@ -41,12 +41,12 @@ type Draft = {
 };
 
 type CaptionCaptureOptions = {
-  onLine: (line: FinalizedLine) => void;
+  onLine: (line: CaptionLine) => void;
 };
 
 /** Reads Meet's live caption panel and emits rows after their text settles. */
 export class CaptionCapture {
-  private readonly onLine: (line: FinalizedLine) => void;
+  private readonly onLine: (line: CaptionLine) => void;
 
   private observer: MutationObserver | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -173,7 +173,7 @@ export class CaptionCapture {
     }
     this.recent.push({ key, atMs: now });
 
-    const line: FinalizedLine = {
+    const line: CaptionLine = {
       text: remainder,
       startMs: Math.max(0, draft.firstSeenMs - this.startedAtMs),
       endMs: Math.max(0, draft.lastChangedMs - this.startedAtMs),

@@ -48,6 +48,30 @@ export type ScoredWord = { word: string; expected: string; heard: string; confid
 /** Caption lines one append call may carry. */
 export const MAX_LINES_PER_APPEND = 50;
 
+/** A caption the extension considers final and no longer editable. */
+export type CaptionLine = {
+  /** Unique position within the lesson, used to make uploads idempotent. */
+  order: number;
+  text: string;
+  /** Milliseconds since capture started. The recording uses the same clock. */
+  startMs: number;
+  endMs: number;
+  /** Speaker name exactly as Meet rendered it, when one was shown. */
+  speakerLabel?: string;
+};
+
+/** What the site sends the extension through `chrome.runtime.sendMessage`. */
+export type ExtensionMessage =
+  | {
+      type: "verbatim:connect";
+      /** An API token. The sender's origin becomes the API origin. */
+      token: string;
+      account?: string | null;
+    }
+  | { type: "verbatim:ping" };
+
+export type ExtensionReply = { ok: true; extensionVersion: string } | { ok: false; error: string };
+
 export type Partner = { id: string; name: string; role: Role | null };
 
 export type Me = {

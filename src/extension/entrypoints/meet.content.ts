@@ -2,7 +2,8 @@ import { browser } from "wxt/browser";
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { CaptionCapture } from "../content/captions";
 import { Overlay } from "../content/overlay";
-import type { BackgroundMessage, CaptureState, ContentMessage, FinalizedLine } from "../shared/protocol";
+import type { CaptionLine } from "../../shared/model";
+import type { BackgroundMessage, CaptureState, ContentMessage } from "../shared/protocol";
 
 function send(message: ContentMessage): Promise<CaptureState | undefined> {
   return new Promise((resolve) => {
@@ -21,7 +22,7 @@ export default defineContentScript({
 
   main(ctx) {
     const capture = new CaptionCapture({
-      onLine: (line: FinalizedLine) => {
+      onLine: (line: CaptionLine) => {
         console.debug("[verbatim] line", line);
         void send({ type: "capture:lines", lines: [line] });
       },

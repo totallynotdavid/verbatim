@@ -1,12 +1,12 @@
 import { browser } from "wxt/browser";
-import { CONNECT_PATH, FLUSH_INTERVAL_MS, MAX_BATCH, WEB_ORIGIN } from "../shared/config";
-import type {
-  CaptureState,
-  ContentMessage,
-  ExternalMessage,
-  ExternalResponse,
-  FinalizedLine,
-} from "../shared/protocol";
+import {
+  MAX_LINES_PER_APPEND,
+  type CaptionLine,
+  type ExtensionMessage,
+  type ExtensionReply,
+} from "../../shared/model";
+import { CONNECT_PATH, FLUSH_INTERVAL_MS, WEB_ORIGIN } from "../shared/config";
+import type { CaptureState, ContentMessage } from "../shared/protocol";
 import { IDLE_AUDIO, RECORDING_LOST } from "../shared/protocol";
 import { ApiError, apiUrl, call, isRejected } from "./api";
 import * as audio from "./audio";
@@ -107,7 +107,7 @@ async function drain(): Promise<void> {
       return;
     }
 
-    const batch = record.buffer.slice(0, MAX_BATCH);
+    const batch = record.buffer.slice(0, MAX_LINES_PER_APPEND);
     try {
       // The site skips orders it already holds, so a resent batch is harmless.
       await call(auth, `/lessons/${record.sessionId}/lines`, { lines: batch });
@@ -411,7 +411,7 @@ async function resetAfterStop(record: CaptureRecord): Promise<CaptureRecord> {
   }));
 }
 
-async function bufferLines(lines: FinalizedLine[]): Promise<CaptureRecord> {
+async function bufferLines(lines: CaptionLine[]): Promise<CaptureRecord> {
   const record = await loadRecord();
   if (record.status !== "recording" || record.sessionId === null) {
     return record;
@@ -516,13 +516,13 @@ export function registerBackground(): void {
   });
 
   /** Receives tokens from origins allowed by Chrome's external messaging rules. */
-  browser.runtime.onMessageExternal.addListener((message: ExternalMessage, sender, sendResponse) => {
+  browser.runtime.onMessageExternal.addListener((message: ExtensionMessage, sender, sendResponse) => {
     void (async () => {
       if (message.type === "verbatim:ping") {
         sendResponse({
           ok: true,
           extensionVersion: browser.runtime.getManifest().version,
-        } satisfies ExternalResponse);
+        } satisfies ExtensionReply);
         return;
       }
       if (message.type !== "verbatim:connect") return;
@@ -531,21 +531,21 @@ export function registerBackground(): void {
         sendResponse({
           ok: false,
           error: "No token in connect message",
-        } satisfies ExternalResponse);
+        } satisfies ExtensionReply);
         return;
       }
 
       // externally_connectable limits senders to the site's origins.
       const origin = sender.origin ?? (sender.url === undefined ? null : new URL(sender.url).origin);
       if (origin === null) {
-        sendResponse({ ok: false, error: "Unknown sender origin" } satisfies ExternalResponse);
+        sendResponse({ ok: false, error: "Unknown sender origin" } satisfies ExtensionReply);
         return;
       }
       await saveAuth({ token: message.token, origin, account: message.account ?? null });
       sendResponse({
         ok: true,
         extensionVersion: browser.runtime.getManifest().version,
-      } satisfies ExternalResponse);
+      } satisfies ExtensionReply);
 
       // A reconnect resumes a parked queue.
       const record = await loadRecord();

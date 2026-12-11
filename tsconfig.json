@@ -12,6 +12,6 @@
     "isolatedModules": true,
     "types": ["./worker-configuration.d.ts", "@cloudflare/vitest-plugin/types", "node"]
   },
-  "include": ["src/worker", "src/shared", "test", "scripts", "*.ts"],
+  "include": ["src/worker", "src/shared", "test", "*.ts"],
   "exclude": ["test/extension", "wxt.config.ts"]
 }

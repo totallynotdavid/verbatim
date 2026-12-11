@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { CaptionCapture } from "../../src/extension/content/captions";
-import type { FinalizedLine } from "../../src/extension/shared/protocol";
+import type { CaptionLine } from "../../src/shared/model";
 
 const STARTED_AT = Date.UTC(2026, 0, 1, 15, 0, 0);
 
@@ -36,7 +36,7 @@ function setRow(row: Element, speaker: string, text: string): void {
  * change and lets the mutation observer react.
  */
 function lesson() {
-  const lines: FinalizedLine[] = [];
+  const lines: CaptionLine[] = [];
   const capture = new CaptionCapture({ onLine: (line) => lines.push(line) });
   let elapsed = 0;
   return {
@@ -58,7 +58,7 @@ const line = (
   startMs: number,
   endMs: number,
   order: number,
-): FinalizedLine => ({ speakerLabel, text, startMs, endMs, order });
+): CaptionLine => ({ speakerLabel, text, startMs, endMs, order });
 
 beforeEach(() => {
   vi.useFakeTimers();

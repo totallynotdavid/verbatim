@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, or } from "drizzle-orm";
-import type { LessonStatus, LessonSummary } from "../shared/model";
+import type { CaptionLine, LessonStatus, LessonSummary } from "../shared/model";
 import { ownLesson, type Lesson } from "./access";
 import { batch, type Db } from "./db/client";
 import { annotations, lessons, lines, users } from "./db/schema";
@@ -143,14 +143,6 @@ export async function finishWithoutAudio(db: Db, user: User, lessonId: string): 
     .where(eq(lessons.id, lesson.id));
   return "incomplete";
 }
-
-export type CaptionLine = {
-  order: number;
-  text: string;
-  startMs: number;
-  endMs: number;
-  speakerLabel?: string;
-};
 
 /** The participant whose name is exactly the caption's speaker label, ignoring case. */
 async function speakerMatcher(db: Db, lesson: Lesson): Promise<(label: string | undefined) => string | null> {

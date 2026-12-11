@@ -1,5 +1,6 @@
 import { browser } from "wxt/browser";
-import { IDLE_AUDIO, type AudioState, type FinalizedLine } from "../shared/protocol";
+import type { CaptionLine } from "../../shared/model";
+import { IDLE_AUDIO, type AudioState } from "../shared/protocol";
 
 /** Keeps buffered capture state available when an MV3 worker restarts. */
 
@@ -11,7 +12,7 @@ export type CaptureRecord = {
   /** Number of lines the site has acknowledged. */
   uploaded: number;
   /** Captured lines the site has not acknowledged, in capture order. */
-  buffer: FinalizedLine[];
+  buffer: CaptionLine[];
   /** Next line order, persisted so a page reload cannot restart numbering. */
   nextOrder: number;
   error: string | null;
