@@ -15,7 +15,7 @@
     {
       "binding": "DB",
       "database_name": "verbatim",
-      "database_id": "REPLACE_WITH_DATABASE_ID",
+      "database_id": "e69860a2-3175-4e92-b3cc-4d4988ad5980",
       "migrations_dir": "drizzle",
     },
   ],

@@ -1,21 +1,28 @@
 # Deploy
 
+A push to `master` deploys once `bun run check` passes. The `deploy` job in
+[`ci.yml`](../.github/workflows/ci.yml) applies new migrations, then runs
+`bun run deploy`. It reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+from the repository's Actions secrets.
+
+The Worker serves `verbatim.rising.sh` as a custom domain.
+[`wrangler.jsonc`](../wrangler.jsonc) names its D1 database, R2 bucket and
+queue.
+
+## A new Cloudflare account
+
+Create the resources once, then put the printed `database_id` in
+`wrangler.jsonc`:
+
 ```sh
-bunx wrangler d1 create verbatim          # prints the database_id
+bunx wrangler d1 create verbatim
 bunx wrangler r2 bucket create verbatim-audio
 bunx wrangler queues create verbatim-jobs
-
-D1_DATABASE_ID=<database_id> bun scripts/set-database-id.ts
-bun run db:migrate:remote
-bun run deploy
 ```
 
-`wrangler.jsonc` holds the placeholder `REPLACE_WITH_DATABASE_ID`.
-[`scripts/set-database-id.ts`](../scripts/set-database-id.ts) replaces it with
-`D1_DATABASE_ID`; do not commit the result. The Worker serves
-`verbatim.rising.sh` as a custom domain.
-
 ## Secrets
+
+Worker secrets are set once and survive every deploy:
 
 ```sh
 openssl rand -hex 32 | bunx wrangler secret put SESSION_SECRET
@@ -37,4 +44,4 @@ asks for the `openid`, `email` and `profile` scopes.
 ## Migrations
 
 `bun run db:migrate:remote` applies every migration in `drizzle/` that the
-database has not seen. Run it before `bun run deploy` when a change adds one.
+database has not seen. CI runs it before each deploy.
