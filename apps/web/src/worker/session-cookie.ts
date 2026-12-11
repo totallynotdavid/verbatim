@@ -6,7 +6,7 @@ export const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 export const signatureOf = (secret: string, userId: string, version: number, expires: number) =>
   sign(secret, `session.${userId}.${version}.${expires}`);
 
-/** The cookie value that signs a browser in as a user at a session version. Tests and the end-to-end fixtures use it too. */
+/** The cookie value that signs a browser in as a user at a session version. The tests sign in with it too. */
 export async function sessionCookieValue(
   secret: string,
   userId: string,
