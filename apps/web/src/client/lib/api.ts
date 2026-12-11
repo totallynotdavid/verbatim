@@ -1,4 +1,5 @@
 import type {
+  AgendaKind,
   AnnotationType,
   ApiToken,
   Difficulty,
@@ -12,6 +13,7 @@ import type {
   Role,
   Rubric,
   RubricEntry,
+  SearchHit,
   Topic,
   Trends,
 } from "@verbatim/contract";
@@ -62,12 +64,28 @@ export const api = {
 
   lessons: () => request<LessonSummary[]>("/lessons"),
   review: (id: string) => request<Review>(`/lessons/${id}`),
+  planLesson: (title: string | null) => request<{ id: string }>("/lessons/plan", "POST", { title }),
+  renameLesson: (id: string, title: string | null) => request<void>(`/lessons/${id}`, "PATCH", { title }),
+  removePlan: (id: string) => request<void>(`/lessons/${id}`, "DELETE"),
+  addAgendaItem: (lessonId: string, item: { kind: AgendaKind; text: string; body?: string }) =>
+    request<{ id: string }>(`/lessons/${lessonId}/agenda`, "POST", item),
+  editAgendaItem: (id: string, patch: { text?: string; body?: string }) =>
+    request<void>(`/agenda/${id}`, "PATCH", patch),
+  removeAgendaItem: (id: string) => request<void>(`/agenda/${id}`, "DELETE"),
+  search: (q: string) => request<SearchHit[]>(`/search?q=${encodeURIComponent(q)}`),
 
   addNote: (
     lessonId: string,
-    note: { lineId: string; type: AnnotationType; note: string; charStart?: number; charEnd?: number },
+    note: {
+      lineId: string;
+      type: AnnotationType;
+      note: string;
+      correction?: string | null;
+      charStart?: number;
+      charEnd?: number;
+    },
   ) => request<{ id: string }>(`/lessons/${lessonId}/annotations`, "POST", note),
-  editNote: (id: string, patch: { type?: AnnotationType; note?: string }) =>
+  editNote: (id: string, patch: { type?: AnnotationType; note?: string; correction?: string | null }) =>
     request<void>(`/annotations/${id}`, "PATCH", patch),
   removeNote: (id: string) => request<void>(`/annotations/${id}`, "DELETE"),
 

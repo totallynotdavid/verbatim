@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RETRY_TYPES, type DueCard, type Me, type RetryView } from "@verbatim/contract";
+import { takesRetry, type DueCard, type Me, type RetryView } from "@verbatim/contract";
 import { api, errorMessage } from "../lib/api";
 import { formatDate, formatDueIn, formatDuration } from "../lib/format";
 import { GRADES, NOTE_TYPES, scoreTone } from "../lib/labels";
@@ -86,7 +86,7 @@ function CardView(props: {
   const [busy, setBusy] = useState(false);
   const type = NOTE_TYPES[card.annotation.type];
   const canPlay = player.status === "ready" && player.available(card.line);
-  const canRetry = RETRY_TYPES.includes(card.annotation.type);
+  const canRetry = takesRetry(card.annotation);
 
   const playOriginal = () => {
     if (player.playing) player.stop();
@@ -135,6 +135,7 @@ function CardView(props: {
         <MarkedLine text={card.line.text} start={card.annotation.charStart} end={card.annotation.charEnd} />
       </blockquote>
       {card.annotation.note && <p className="card-note">{card.annotation.note}</p>}
+      {card.annotation.correction && <p className="card-note">Say: “{card.annotation.correction}”</p>}
       <div className="row wrap">
         <button type="button" className="button" disabled={!canPlay} onClick={playOriginal}>
           {player.playing ? "Stop" : "Play original"} <kbd>space</kbd>
