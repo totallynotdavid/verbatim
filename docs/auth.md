@@ -55,6 +55,28 @@ The site shares an invite as `/join/CODE`. The client keeps the code in
 offers to accept it on the next screen
 ([`invite.ts`](../apps/web/src/client/lib/invite.ts)).
 
+## Setup pages
+
+A signed-in user without a partner sees only the setup pages, one question or
+task each, each at its own address so Back works
+([`setup/`](../apps/web/src/client/pages/setup)):
+
+| Page                | Asks or does                                      |
+| ------------------- | ------------------------------------------------- |
+| `/setup`            | Whether the user has an invite code.              |
+| `/setup/code`       | The code, then pairs.                             |
+| `/setup/role`       | Tutor or student, for the user who invites.       |
+| `/setup/invite`     | The invite link and code; moves on once paired.   |
+| `/setup/recording`  | Standing consent, after pairing.                  |
+| `/setup/extension`  | Finds and connects the extension. Skippable.      |
+| `/setup/microphone` | Asks the extension for the microphone. Skippable. |
+
+An address the user is already past resolves to the next page: a user with a
+role asking for `/setup` lands on `/setup/invite`, and a paired user asking for
+a pairing page lands on `/setup/recording`. A pending `/join/CODE` shows the
+accept page instead of these. After setup, the home page shows the one step
+still missing before a first recorded lesson.
+
 ## Consent
 
 `POST /api/lessons` ([`lessons.ts`](../apps/web/src/worker/lessons.ts)) reads

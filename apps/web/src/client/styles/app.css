@@ -176,28 +176,6 @@
     padding: var(--space-2);
   }
 
-  .choice-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-    gap: var(--space-2);
-  }
-
-  .choice {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
-    background: var(--card);
-    text-align: left;
-  }
-
-  .choice:hover:not(:disabled) {
-    border-color: var(--border-control);
-    background: var(--card-hover);
-  }
-
   .chip {
     min-height: var(--icon-button);
     padding: 0 var(--space-2);
@@ -1141,69 +1119,123 @@
     color: var(--text-accent);
   }
 
-  /* Onboarding */
-  .onboarding {
-    width: min(100%, 32rem);
-    padding: var(--space-6);
+  /* Setup: one question or task per page */
+  .setup {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
   }
 
-  .onboarding-foot {
+  .setup-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--line);
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-6);
+    border-bottom: 1px solid var(--line);
   }
 
-  .onboarding-foot .muted {
+  .setup-account {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .setup-account .muted {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .progress {
+  .setup-main {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    font-size: var(--text-xs);
-    color: var(--text-subtle);
+    justify-content: center;
+    padding: var(--space-12) var(--space-6);
   }
 
-  .progress li {
-    display: flex;
+  .setup-page {
+    width: min(100%, 30rem);
+  }
+
+  .setup-page h1 {
+    font-size: var(--text-title);
+  }
+
+  .setup-page p {
+    font-size: var(--text-base);
+  }
+
+  .back {
+    display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-1);
+    align-self: flex-start;
+    color: var(--text-muted);
   }
 
-  .progress span {
-    display: grid;
-    place-items: center;
-    width: 1.25rem;
-    height: 1.25rem;
-    border: 1px solid var(--border-control);
-    border-radius: var(--radius-full);
-    font-size: var(--text-2xs);
-  }
-
-  .progress [data-state="current"] {
-    font-weight: var(--weight-medium);
+  .back:hover {
     color: var(--text);
   }
 
-  .progress [data-state="current"] span,
-  .progress [data-state="done"] span {
-    border-color: transparent;
-    background: var(--inverse);
-    color: var(--inverse-text);
+  .question {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
 
-  .invite-card {
-    padding: var(--space-4);
-    border-radius: var(--radius-card);
-    background: var(--accent-wash);
+  /* A legend is not a flex item of its fieldset, so the gap does not reach it. */
+  .question legend {
+    margin-bottom: var(--space-3);
+    padding: 0;
+  }
+
+  .radios {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .radio {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    cursor: pointer;
+  }
+
+  .radio input {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+
+  .radio-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-size: var(--text-base);
+  }
+
+  .code-field {
+    width: 10em;
     font-size: var(--text-lg);
+  }
+
+  @media (width < 40rem) {
+    .setup-bar {
+      padding: var(--space-3) var(--space-4);
+    }
+
+    .setup-main {
+      padding: var(--space-8) var(--space-4);
+    }
   }
 
   .invite-link {
@@ -1249,66 +1281,5 @@
     .waiting::before {
       animation: none;
     }
-  }
-
-  /* Home checklist */
-  .checklist {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .checklist-item {
-    display: grid;
-    grid-template-columns: 1.25rem minmax(0, 1fr);
-    gap: var(--space-3);
-    padding: var(--space-3) 0;
-    border-top: 1px solid var(--line);
-  }
-
-  .checklist-item:first-child {
-    border-top: 0;
-    padding-top: 0;
-  }
-
-  .checklist-mark {
-    display: grid;
-    place-items: center;
-    width: 1.25rem;
-    height: 1.25rem;
-    border: 1.5px solid var(--border-control);
-    border-radius: var(--radius-full);
-  }
-
-  .checklist-item[data-state="done"] .checklist-mark {
-    border-color: transparent;
-    background: var(--success);
-    color: var(--text-on-solid);
-  }
-
-  .checklist-item[data-state="done"] strong {
-    font-weight: var(--weight-regular);
-    color: var(--text-muted);
-  }
-
-  .checklist-item[data-state="blocked"] {
-    opacity: 0.6;
-  }
-
-  .checklist-body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    min-width: 0;
-  }
-
-  .checklist-detail {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
-  }
-
-  .checklist-detail p {
-    max-width: 65ch;
   }
 }

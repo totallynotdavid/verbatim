@@ -15,13 +15,14 @@ import { useLocation } from "./lib/location";
 import { useResource } from "./lib/useResource";
 import { ConnectPage } from "./pages/Connect";
 import { LessonsPage } from "./pages/Lessons";
-import { Onboarding } from "./pages/Onboarding";
 import { PrivacyPage } from "./pages/Privacy";
 import { QuestionsPage } from "./pages/Questions";
 import { QueuePage } from "./pages/Queue";
 import { SettingsPage } from "./pages/Settings";
 import { SignIn } from "./pages/SignIn";
 import { TrendsPage } from "./pages/Trends";
+import { Setup } from "./pages/setup/Setup";
+import { SETUP } from "./pages/setup/shared";
 import { ReviewPage } from "./review/ReviewPage";
 import { Link, Pending } from "./ui";
 
@@ -58,8 +59,8 @@ export function App() {
   const { me } = viewer.data;
   const invite = pendingInvite();
   if (!me) return <SignIn invited={invite !== null} />;
-  if (me.role === null || me.partner === null) {
-    return <Onboarding me={me} invite={invite} onChange={reload} />;
+  if (me.partner === null || path.startsWith(SETUP.start)) {
+    return <Setup me={me} path={path} invite={invite} onChange={reload} />;
   }
   return <Shell me={me} reloadMe={reload} />;
 }
@@ -132,7 +133,7 @@ function Route(props: { path: string; lessonId: string | undefined; me: Me; relo
   if (lessonId) return <ReviewPage key={lessonId} lessonId={lessonId} />;
   switch (path) {
     case "/":
-      return <LessonsPage me={me} reloadMe={reloadMe} />;
+      return <LessonsPage me={me} />;
     case "/review":
       return <QueuePage me={me} />;
     case "/questions":

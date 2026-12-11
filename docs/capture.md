@@ -9,18 +9,19 @@ in the source tree.
 
 ## Record a lesson
 
-1. Connect the extension from the "Get ready" checklist on the site's home page,
-   or open `/connect`. The extension opens `/connect?from=extension` by itself
-   when it has no working token, and closes that tab once connected. The page
-   issues an API token, hands it to the extension, and says "Connected". Both
-   pages ping the extension again when their tab regains focus, so installing it
-   in another tab is noticed without a reload.
+1. Connect the extension at `/setup/extension`, which setup shows after the
+   recording question, or at `/connect`. The extension opens
+   `/connect?from=extension` by itself when it has no working token, and closes
+   that tab once connected. The page issues an API token, hands it to the
+   extension, and says "Connected". Both pages ping the extension again when
+   their tab regains focus, so installing it in another tab is noticed without a
+   reload.
 2. Join a Meet call and turn captions on with the **CC** button. The extension
    reads Meet's caption panel; it does no speech recognition of its own. A
    "Verbatim" panel appears at the bottom right.
-3. Click **Allow microphone** in the home checklist, or **Enable microphone** in
-   the panel, and allow the prompt in the tab that opens. The grant is for the
-   extension's own origin, in a separate page, because Chrome does not show
+3. Click **Allow microphone** at `/setup/microphone`, or **Enable microphone**
+   in the panel, and allow the prompt in the tab that opens. The grant is for
+   the extension's own origin, in a separate page, because Chrome does not show
    microphone prompts in offscreen documents. Without it the recording holds the
    other participant but not you.
 4. In the Meet tab, click the Verbatim toolbar icon or press **Alt+Shift+V**.

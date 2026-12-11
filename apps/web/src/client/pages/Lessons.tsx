@@ -6,13 +6,13 @@ import { LESSON_STATUS, SEARCH_KIND } from "../lib/labels";
 import { go } from "../lib/location";
 import { usePoll, useResource } from "../lib/useResource";
 import { Badge, Empty, ErrorText, Link, PageHeader, Pending } from "../ui";
-import { GetReady } from "./GetReady";
+import { NextStep } from "./NextStep";
 
 const PROCESSING_POLL_MS = 10_000;
 const SEARCH_DELAY_MS = 250;
 const MIN_QUERY_LENGTH = 2;
 
-export function LessonsPage({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void> }) {
+export function LessonsPage({ me }: { me: Me }) {
   const lessons = useResource(api.lessons);
   const [query, setQuery] = useState("");
   const [planning, setPlanning] = useState(false);
@@ -37,29 +37,28 @@ export function LessonsPage({ me, reloadMe }: { me: Me; reloadMe: () => Promise<
   const searching = query.trim().length >= MIN_QUERY_LENGTH;
   const planned = (lessons.data ?? []).filter((lesson) => lesson.status === "planned").toReversed();
   const past = (lessons.data ?? []).filter((lesson) => lesson.status !== "planned");
-  const ready = me.standingConsent && me.partner?.standingConsent && past.length > 0;
   const empty = lessons.data?.length === 0;
 
   return (
     <>
       <PageHeader title="Lessons">
-        {me.partner && (
+        {lessons.data && !empty && (
           <button type="button" className="button primary" disabled={planning} onClick={() => void plan()}>
             Plan next lesson
           </button>
         )}
       </PageHeader>
       <ErrorText>{error}</ErrorText>
-      {lessons.data && !ready && (
-        <GetReady
+      {lessons.data && (
+        <NextStep
           me={me}
-          reloadMe={reloadMe}
           hasPlan={planned.length > 0}
           hasRecording={past.length > 0}
+          planning={planning}
           onPlan={() => void plan()}
         />
       )}
-      {/* With no lessons the checklist above is the whole page: nothing to search or list. */}
+      {/* With no lessons the next step above is the whole page: nothing to search or list. */}
       {!empty && (
         <input
           className="input"
