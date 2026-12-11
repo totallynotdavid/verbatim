@@ -1,5 +1,3 @@
 [tools]
-# Matches "packageManager" in package.json.
-bun = "1.4.0"
-# next build and wxt build run on Node.
-node = "24"
+bun = "1.4.3"
+node = "24.22.0"

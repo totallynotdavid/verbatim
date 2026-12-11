@@ -38,9 +38,12 @@ composer is in
   or to the whole line when it has none. Transcript text never changes after it
   is written, so ranges stay valid. A range that covers the whole line is stored
   as no range.
-- A note is at most 2000 characters (`model/annotations.ts`).
-- Both people see both people's notes, live. Only a note's author can edit or
-  delete it.
+- A note is at most 2000 characters
+  ([`annotations.ts`](../src/worker/annotations.ts)). The routes are
+  `POST /api/lessons/:id/annotations`, `PATCH /api/annotations/:id` (type or
+  text; the anchor never moves) and `DELETE /api/annotations/:id`.
+- Both people see both people's notes. Only a note's author can edit or delete
+  it. Deleting a note deletes its card, retries and their recordings.
 - Every note creates one review card for the student. See
   [study-loop.md](study-loop.md).
 - A note's `source` is `tutor` for typed notes and `auto` for a suggestion the
@@ -48,10 +51,11 @@ composer is in
 
 ## Playback
 
-`lessonSessions.getReview` returns the transcript, notes and an authenticated
-audio URL ([auth.md](auth.md#recording-audio)). The page downloads the recording
-once into a blob and plays every clip from it, so clicking through lines makes
-no further requests.
+`GET /api/lessons/:id` ([`review.ts`](../src/worker/review.ts)) returns the
+transcript, notes and the audio URL `/api/lessons/:id/audio`
+([auth.md](auth.md#recording-audio)). The page downloads the recording once into
+a blob and plays every clip from it, so clicking through lines makes no further
+requests.
 
 - **Clip window.** [`clip.ts`](../apps/web/src/lib/clip.ts) maps a line's
   `startMs` and `endMs` to audio time by subtracting `audioOffsetMs` and adds

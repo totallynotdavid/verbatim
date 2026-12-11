@@ -2,107 +2,128 @@
 
 ## Sign-in
 
-Google is the only provider
-([`packages/convex/convex/auth.ts`](../packages/convex/convex/auth.ts)). Convex
-Auth serves the OAuth callback from the deployment's `.convex.site` host, and
-validates the post-sign-in redirect against the `SITE_URL` environment variable.
-[SETUP.md](../SETUP.md) covers the credentials.
+```text
+GET  /auth/google            redirect to Google
+GET  /auth/google/callback   back from Google, starts a session
+POST /logout                 ends every session of the user
+GET  /api/me                 the signed-in user, or 401
+```
 
-[`apps/web/src/middleware.ts`](../apps/web/src/middleware.ts) redirects an
-unauthenticated visitor on `/app`, `/onboarding/*`, `/dashboard/*` and
-`/extension/*` to `/`, and a signed-in visitor on `/` to `/app`. `/app` then
-routes to role selection, pairing, or the dashboard, depending on what the user
-has finished.
+Google is the only provider ([`routes/auth.ts`](../src/worker/routes/auth.ts),
+[`google.ts`](../src/worker/google.ts)). `/auth/google` stores the OAuth state
+and PKCE verifier in a 10-minute `verbatim_google` cookie and redirects to
+Google. The callback checks the state, exchanges the code, and accepts the ID
+token only when its audience, issuer and expiry are valid and the email is
+verified. The first sign-in creates the user; the email is stored lowercased. A
+failed sign-in lands on `/?login=failed`.
+
+The session is the `verbatim_session` cookie: `httpOnly`, `Secure`,
+`SameSite=Lax`, 30 days. Its value is the user id, a session version and the
+expiry, signed with HMAC-SHA256 under `SESSION_SECRET`
+([`session.ts`](../src/worker/session.ts)). A cookie whose signature, expiry or
+version does not match is refused with 401.
+
+Signing out bumps the user's session version, so every cookie the user holds, in
+every browser, stops working. Rotating `SESSION_SECRET` signs out everyone.
+
+The OAuth client and the secrets are set up in [deploy.md](deploy.md).
 
 ## Roles and pairing
 
-- A user picks `tutor` or `student` once (`users.setRole`). A second call is
-  refused.
-- One user generates a six-character invite code (`users.createPairingInvite`).
-  The other enters it (`users.acceptPairingInvite`). Codes use an alphabet
-  without look-alike characters, and redemption clears the code.
-- A pair is exactly one tutor and one student. Redeeming your own code, reusing
-  a code, or pairing two users of the same role is refused.
+| Route                     | Body          | Result                                 |
+| ------------------------- | ------------- | -------------------------------------- |
+| `POST /api/me/role`       | `{ role }`    | Sets `tutor` or `student`, once.       |
+| `POST /api/invite`        | none          | `{ code }`, the user's invite code.    |
+| `POST /api/invite/accept` | `{ code }`    | Pairs the user with the code's owner.  |
+| `POST /api/me/consent`    | `{ consent }` | Sets the user's standing consent flag. |
+
+[`pairing.ts`](../src/worker/pairing.ts) holds the rules:
+
+- A second role change is refused with 409.
+- An invite code is six characters from an alphabet without look-alikes (no `I`,
+  `O`, `0` or `1`). Asking again returns the same code. Entering a code ignores
+  case and surrounding spaces. Pairing clears the code.
+- A pair is exactly one tutor and one student. Both need a role first. Redeeming
+  your own code, a used code, or a code of the same role is refused.
 
 ## Consent
 
-Each user has a `standingConsent` flag, toggled under **Settings**
-(`users.setStandingConsent`). `lessonSessions.startSession` reads both flags at
-call time and refuses to create a lesson unless both are true. The lesson stores
-both values as `consentTutor` and `consentStudent`, so later changes to the flag
-do not alter an existing lesson.
+`POST /api/lessons` ([`lessons.ts`](../src/worker/lessons.ts)) reads both users'
+`standing_consent` at call time and refuses to create a lesson unless both are
+true. The lesson stores `consent_tutor` and `consent_student`, so a later change
+to the flag does not alter an existing lesson.
 
 ## Who can read and write what
 
-Every function that touches a lesson resolves the signed-in user with
-`getAuthUserId` and checks them against the lesson. The helpers are in
-[`model/sessions.ts`](../packages/convex/convex/model/sessions.ts).
+Every route that touches a lesson checks the user against it with a helper from
+[`access.ts`](../src/worker/access.ts).
 
-| Helper                 | Rule                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------- |
-| `isSessionMember`      | The user is the lesson's `tutorId` or `studentId`.                              |
-| `requireOwnSession`    | Signed in and a member of the lesson.                                           |
-| `requireSessionTutor`  | A member who is the lesson's `tutorId`.                                         |
-| `requireTutor`         | A signed-in user whose `role` is `tutor`, for content that is outside a lesson. |
-| `requireOwnReviewCard` | The card's lesson passes `requireOwnSession`.                                   |
+| Helper         | Rule                                                      | Refusal                     |
+| -------------- | --------------------------------------------------------- | --------------------------- |
+| `isMember`     | The user is the lesson's `tutorId` or `studentId`.        | none                        |
+| `ownLesson`    | The lesson exists and the user is a member.               | 404 unknown, 403 not member |
+| `tutorLesson`  | `ownLesson`, and the user is the lesson's tutor.          | 403                         |
+| `requireTutor` | The user's role is `tutor`, for content outside a lesson. | 403                         |
+| `ownCard`      | The review card exists and its lesson passes `ownLesson`. | 404 unknown card            |
 
 Both members can read everything in a lesson. Both can write notes, and a note
 can be edited or deleted only by its author. Only the lesson's tutor can tag
 interview segments, write rubrics, or run and review the lesson analysis. A
 retry take can be deleted only by whoever recorded it.
 
-The question bank is outside any lesson. `interviewQuestions.list` needs only a
-signed-in user, so a student reads the whole bank. `interviewQuestions.create`,
-`update` and `remove` call `requireTutor`.
+The question bank is outside any lesson. `GET /api/questions` needs only a
+signed-in user, so a student reads the whole bank. Writing a question calls
+`requireTutor`.
 
-The web UI hides controls the backend would refuse. The backend check is the
-rule.
+The web UI hides controls the API would refuse. The API check is the rule.
 
 ## Recording audio
 
-Lesson and retry recordings are never exposed through a Convex storage URL. Two
-HTTP actions in [`http.ts`](../packages/convex/convex/http.ts) stream the bytes:
+Recordings live in the R2 bucket bound as `AUDIO` and have no public URL. Two
+routes stream them after the membership check:
 
 ```text
-GET https://<deployment>.convex.site/lessonAudio?sessionId=<id>
-GET https://<deployment>.convex.site/retryAudio?retryId=<id>
-Authorization: Bearer <Convex Auth token>
+GET /api/lessons/<lessonId>/audio
+GET /api/retries/<retryId>/audio
 ```
 
-Both are registered by `routeStoredAudio` and use `authorizeStoredFile`, so the
-membership check runs on every request against the caller's own token. A retry's
-lesson is found through its review card.
+Both go through `serveObject` in [`storage.ts`](../src/worker/storage.ts), which
+answers `Range` requests with 206, sends an `ETag`, and answers a matching
+conditional request with 304. A retry is checked through its review card.
 
-| Status | Cause                                                    |
-| ------ | -------------------------------------------------------- |
-| 400    | The id parameter is missing.                             |
-| 401    | No token, or a token Convex does not accept.             |
-| 403    | Signed in, but not a member of the lesson.               |
-| 404    | Unknown or malformed id, or the lesson has no recording. |
+| Status | Cause                                       |
+| ------ | ------------------------------------------- |
+| 401    | Not signed in.                              |
+| 403    | Signed in, but not a member of the lesson.  |
+| 404    | Unknown id, or the lesson has no recording. |
 
-The responses carry `Cache-Control: private, max-age=3600`. The CORS origin is
-`SITE_URL`, or `*` when it is unset. A `SITE_URL` that does not match the site's
-real origin lets users sign in but breaks audio playback.
+A lesson recording is sent with `Cache-Control: private, no-cache`, because a
+new upload replaces it under the same URL. A retry take never changes and is
+sent with `private, max-age=3600`.
 
-The browser passes the token from `useAuthToken()` (`@convex-dev/auth/react`).
-That hook returns a value only because
-[`layout.tsx`](../apps/web/src/app/layout.tsx) wraps the app in
-`ConvexAuthNextjsServerProvider`.
-[`use-clip-player.ts`](../apps/web/src/lib/use-clip-player.ts) keeps the token
-in a ref and keys its download on whether a token exists, so token rotation does
-not restart a download.
+## API tokens
 
-Convex limits an HTTP action response to 20 MB. At the extension's 32 kbps that
-is roughly 85 minutes of audio, which is the longest lesson `/lessonAudio` can
-serve.
+The extension and scripts call the API with a bearer token instead of the cookie
+([`api-tokens.ts`](../src/worker/api-tokens.ts)).
 
-## Worker routes
+```text
+POST   /api/tokens        { name }   201, the token row and its secret
+GET    /api/tokens                   the user's tokens, without secrets
+DELETE /api/tokens/:id               204, or 404
+Authorization: Bearer verbatim_...
+```
+
+Managing tokens needs the cookie; a token cannot mint another token. The secret
+is shown once, and only its SHA-256 is stored. Each use stamps `last_used_at`.
+
+Every other `/api/*` route accepts either the cookie or a token. A malformed
+`Authorization` header gets 401. After five unknown tokens from one address
+within 15 minutes ([`login-limit.ts`](../src/worker/login-limit.ts)), that
+address gets 429 with `Retry-After` until the window ends. A valid token still
+works from a locked address.
+
+## Replicate's routes
 
 `/scoring/audio` and `/scoring/whisperx` are called by Replicate, not by a
-signed-in user. Their authorization is described in
+signed-in user. Their authorization is in
 [scoring.md](scoring.md#worker-authorization).
-
-## The extension's token
-
-The extension holds a copy of the user's Convex Auth token, handed over by
-`/extension/connect`. See [capture.md](capture.md).

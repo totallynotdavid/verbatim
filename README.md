@@ -6,8 +6,8 @@ the things the student got wrong. It is built for one tutor paired with one
 student.
 
 A Chrome extension captures Meet's live captions and one mixed recording of the
-call. A Next.js site, backed by Convex, is where the pair reviews, annotates and
-studies.
+call. A site served by one Cloudflare Worker, with D1 and R2 behind it, is where
+the pair reviews, annotates and studies.
 
 ```sh
 git clone https://github.com/risinghq/verbatim.rising.sh.git && cd verbatim.rising.sh
@@ -15,8 +15,8 @@ bun install
 bun run dev
 ```
 
-`bun run dev` needs a Convex deployment and a Google OAuth client first.
-[SETUP.md](SETUP.md) walks through both.
+`bun run dev` needs a Google OAuth client in `.dev.vars` first
+([development](docs/development.md)).
 
 ## What you see
 
@@ -54,5 +54,5 @@ month  /mʌnθ/ → /mʌnt/  64%
 ## Documentation
 
 - [docs/](docs/README.md) is the manual: one page per workflow.
-- [ARCHITECTURE.md](ARCHITECTURE.md) is the code map and data model.
-- [CONTRIBUTING.md](CONTRIBUTING.md) covers working on the code.
+- [docs/architecture.md](docs/architecture.md) is the code map and data model.
+- [docs/development.md](docs/development.md) covers working on the code.

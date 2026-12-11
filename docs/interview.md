@@ -19,9 +19,10 @@ The student sees the same list without the controls.
 | `tags`       | At most 8 tags of at most 32 characters. Lowercased and deduplicated. |
 
 A question that a segment cites cannot be deleted. The error names how many
-segments use it; untag them first. The writes are in
-[`interviewQuestions.ts`](../packages/convex/convex/interviewQuestions.ts) and
-require `role === "tutor"`.
+segments use it; untag them first. The routes are `GET /api/questions`,
+`POST /api/questions`, `PATCH /api/questions/:id` and
+`DELETE /api/questions/:id`. The writes are in
+[`interview.ts`](../src/worker/interview.ts) and require `role === "tutor"`.
 
 ## Tagging an answer
 
@@ -38,11 +39,12 @@ that crosses an existing segment is refused. A single-line selection opens the
 note composer instead. The pencil on a segment retags it against another
 question, and the bin removes the segment and its rubric.
 
-A segment (`interviewSegments`) stores its first and last line ids and the
-`order` of each. `order` never changes after a line is written, so the cached
-bounds stay valid.
-[`interviewSegments.ts`](../packages/convex/convex/interviewSegments.ts) accepts
-the bounds in either order and normalizes them.
+A segment (`segments`) stores its first and last line ids and the `order` of
+each. `order` never changes after a line is written, so the cached bounds stay
+valid. `POST /api/lessons/:id/segments` takes `questionId`, `startLineId` and
+`endLineId` in either order and normalizes them. `PATCH /api/segments/:id`
+retags or moves a segment; a move needs both lines. `DELETE /api/segments/:id`
+removes it.
 
 ## Rubric feedback
 
@@ -59,11 +61,11 @@ Each takes a rating, `strong`, `developing` or `needs-work`, and a note of at
 most 1000 characters. Clicking the selected rating clears it. A blank dimension
 means "not assessed".
 
-`interviewSegments.saveRubric` replaces the whole rubric, so a dimension cleared
+`PUT /api/segments/:id/rubric` replaces the whole rubric, so a dimension cleared
 in the form is stored empty. A save with nothing in any dimension is refused;
-**Remove** (`removeRubric`) is how feedback goes away. A segment has at most one
-rubric (`interviewRubrics`), and the student sees every segment and every
-dimension read-only.
+**Remove** (`DELETE /api/segments/:id/rubric`) is how feedback goes away and
+keeps the segment. The rubric is a column of its segment, and the student sees
+every segment and every dimension read-only.
 
 ## Access
 
@@ -71,7 +73,7 @@ dimension read-only.
 | ------------------------------------------- | -------------------------------------------------------------------------------- |
 | Read the bank, segments and rubrics         | Any signed-in user for the bank. Members of the lesson for segments and rubrics. |
 | Write questions                             | A signed-in user whose role is `tutor` (`requireTutor`).                         |
-| Tag, retag, untag, write or remove a rubric | The lesson's tutor (`requireSessionTutor`).                                      |
+| Tag, retag, untag, write or remove a rubric | The lesson's tutor (`tutorLesson`).                                              |
 
 See [auth.md](auth.md#who-can-read-and-write-what).
 

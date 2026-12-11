@@ -13,26 +13,15 @@ permissions:
 
 jobs:
   check:
-    name: Typecheck, test and build
+    name: Format, lint, typecheck, test and build
     runs-on: ubuntu-latest
-    env:
-      # The builds bake the deployment URL into the bundles. CI never talks to
-      # it, so any well-formed Convex URL builds.
-      NEXT_PUBLIC_CONVEX_URL: https://ci-placeholder-123.convex.cloud
-      WXT_CONVEX_URL: https://ci-placeholder-123.convex.cloud
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-        with:
-          version: 2026.10.4
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
 
       - run: bun install --frozen-lockfile
 
-      - run: bun run typecheck
-
-      - run: bun run test
-
-      - run: bun run build
+      - run: bun run check

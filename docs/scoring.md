@@ -1,85 +1,94 @@
 # Pronunciation scoring
 
-Two optional workers add pronunciation feedback. Without them the rest of
+Two optional services add pronunciation feedback. Without them the rest of
 Verbatim works unchanged.
 
-| Worker                                                      | Input                    | Output                                |
+| Service                                                     | Input                    | Output                                |
 | ----------------------------------------------------------- | ------------------------ | ------------------------------------- |
 | WhisperX on [Replicate](https://replicate.com)              | A whole lesson recording | Draft notes for the tutor to confirm. |
 | [OpenPronounce](https://github.com/Halleck45/OpenPronounce) | One saved retry take     | A read-only score on the take.        |
 
 ## Setup
 
-Run these from `packages/convex`.
+Set each value as a Worker secret. Locally, put them in `.dev.vars` instead
+([development](development.md)).
 
-**Replicate.** Create a Replicate API token on an account with billing, then:
+**Replicate.** Create an API token on a Replicate account with billing, then:
 
 ```sh
-bunx convex env set REPLICATE_API_TOKEN r8_...
+bunx wrangler secret put REPLICATE_API_TOKEN
 ```
 
-**Callback secret.** Replicate's requests to Convex are authorized with tokens
-derived from a secret you generate:
+**Callback secret.** Replicate's requests to the Worker are authorized with
+tokens derived from a secret you generate:
 
 ```sh
-bunx convex env set SCORING_CALLBACK_SECRET "$(openssl rand -hex 32)"
+openssl rand -hex 32 | bunx wrangler secret put SCORING_CALLBACK_SECRET
 ```
 
 **OpenPronounce.** Deploy it with
 [`infra/openpronounce`](../infra/openpronounce/README.md), then:
 
 ```sh
-bunx convex env set OPENPRONOUNCE_URL https://<workspace>--verbatim-openpronounce.modal.run
-bunx convex env set OPENPRONOUNCE_KEY <proxy token id>
-bunx convex env set OPENPRONOUNCE_SECRET <proxy token secret>
+bunx wrangler secret put OPENPRONOUNCE_URL     # https://<workspace>--verbatim-openpronounce.modal.run
+bunx wrangler secret put OPENPRONOUNCE_KEY     # Modal proxy token id
+bunx wrangler secret put OPENPRONOUNCE_SECRET  # Modal proxy token secret
 ```
 
 | Variable                                    | Needed by       | When unset                                                                           |
 | ------------------------------------------- | --------------- | ------------------------------------------------------------------------------------ |
 | `REPLICATE_API_TOKEN`                       | Lesson analysis | The run fails at once with "REPLICATE_API_TOKEN is not set on this deployment".      |
 | `SCORING_CALLBACK_SECRET`                   | Lesson analysis | The run fails at once with a message naming it. Both `/scoring/*` routes answer 503. |
-| `CONVEX_SITE_URL`                           | Lesson analysis | The run fails at once with a message naming it. Convex sets it.                      |
 | `OPENPRONOUNCE_URL`                         | Retry scoring   | Takes are not scored and nothing errors.                                             |
 | `OPENPRONOUNCE_KEY`, `OPENPRONOUNCE_SECRET` | Retry scoring   | The request goes without `Modal-Key` and `Modal-Secret` headers.                     |
 
 ## Lesson analysis
 
-The lesson's tutor opens a `ready` lesson that has a recording and presses
-**Analyse this lesson** on the **Suggestions** tab. It is never automatic,
-because each run is billed by Replicate. One run per lesson can be active at a
-time, and the tutor can cancel it.
+The lesson's tutor starts a run on a `ready` lesson that has a recording. It is
+never automatic, because Replicate bills each run. One run per lesson can be
+active at a time.
 
-```text
-scoring.start ──▶ scoring.submitWhisperx ──▶ Replicate
-                                               │ fetches  GET /scoring/audio
-                                               ▼
-pronunciationSuggestions ◀── buildSuggestions ◀── POST /scoring/whisperx
+```http
+POST /api/lessons/:id/runs    → 201, the run
+POST /api/runs/:id/cancel     → { status }
 ```
 
-1. `scoring.start` inserts a `pronunciationRuns` row (`queued`) and schedules
-   `submitWhisperx` and an expiry job.
-2. `submitWhisperx` creates a Replicate prediction on the model version pinned
-   as `WHISPERX_VERSION` in
-   [`model/scoring.ts`](../packages/convex/convex/model/scoring.ts). The input
-   is `audio_file` (a run-scoped URL to `/scoring/audio`), `language: "en"`,
-   `align_output: true` and `diarization: false`, with the callback as webhook
-   for the `completed` event. It sends `Cancel-After: 15m`. The run moves to
-   `transcribing`.
-3. Replicate fetches the audio, then posts the prediction to
-   `/scoring/whisperx`. `acceptResult` stores the output as a file and moves the
-   run to `scoring`.
-4. `buildSuggestions` turns the aligned words into drafts and `saveSuggestions`
-   writes them. The run ends `complete` with `wordsRead` and
-   `suggestionsCreated`.
+```text
+POST /api/lessons/:id/runs ──▶ queue: submit-run ──▶ Replicate
+                                                      │ fetches  GET /scoring/audio
+                                                      ▼
+            suggestions ◀── saveSuggestions ◀── POST /scoring/whisperx
+```
 
-A run that has not reported back within 30 minutes (`RUN_TIMEOUT_MS`) fails with
-an explanation, and its prediction is canceled. The Suggestions tab shows a
-run's status as _Starting…_, _Listening to the recording…_, _Reading the
-transcript…_, _Finished_ or _Did not finish_.
+1. `startRun` inserts a `runs` row (`queued`) and sends two jobs to the queue:
+   `submit-run`, and `expire-run` delayed by 30 minutes. A lesson that is not
+   `ready` or has no recording gets 400, and a lesson with an active run
+   gets 409.
+2. `submitRun` moves the run to `transcribing` and creates a Replicate
+   prediction on the model version pinned as `WHISPERX_VERSION` in
+   [`scoring.ts`](../src/worker/scoring.ts). The input is `audio_file` (a
+   run-scoped URL to `/scoring/audio`), `language: "en"`, `align_output: true`
+   and `diarization: false`, with the callback as webhook for the `completed`
+   event. It sends `Cancel-After: 15m`.
+3. Replicate fetches the audio, then posts the prediction to
+   `/scoring/whisperx`. The first delivery moves the run to `scoring`.
+4. `flagWords` turns the aligned words into drafts and `saveSuggestions` writes
+   them. The run ends `complete` with `wordsRead` and `suggestionsCreated`. The
+   raw output is not stored.
+
+A prediction that did not succeed, or returned no aligned segments, fails the
+run with a message that says which. A run that has not reported back within 30
+minutes fails with "The analysis did not report back within 30 minutes".
+Canceling fails the run with "Canceled" and sends a `cancel-prediction` job to
+stop Replicate.
+
+`GET /api/lessons/:id` gives the tutor the latest run, the pending drafts
+(lowest confidence first), and counts of confirmed and dismissed ones
+([`review.ts`](../src/worker/review.ts)). The student gets no run or drafts.
 
 ### Which words become drafts
 
-`flagWords` in `model/scoring.ts` keeps a word when:
+`flagWords` in [`scoring.ts`](../src/worker/scoring.ts) keeps a word when:
 
 - it has both a `start` time and an alignment `score`, and the score is below
   `LOW_CONFIDENCE` (0.35);
@@ -94,38 +103,39 @@ appears in the caption text on a word boundary, and is line-level otherwise.
 dismissed, or a note, so a second run proposes only new spans.
 
 The score is the aligner's confidence that it placed the word. It is not a
-pronunciation grade. The Suggestions tab shows it as "n% clear".
+pronunciation grade.
 
 ### Reviewing drafts
 
-Drafts live in `pronunciationSuggestions` with status `pending`. Nothing a model
-produces is written to `annotations` until a tutor confirms it. Each draft shows
-the word, a draft note, its clarity and its line.
+Drafts live in `suggestions` with status `pending`. Nothing a model produces is
+written to `annotations` until a tutor confirms it.
 
-- **Confirm as a note** runs `scoring.confirmSuggestion`: it inserts an
-  annotation with `source: "auto"`, authored by the confirming tutor, and
-  creates its review card. The suggestion stays, marked `confirmed`.
-- **Edit first** opens the note composer with the draft filled in, so the tutor
-  can rewrite the note and change its type, which defaults to `pronunciation`.
-- **Dismiss** marks the suggestion `dismissed` and writes nothing.
+```http
+POST /api/suggestions/:id/confirm   { note?, type? }   → 201, { id }
+POST /api/suggestions/:id/dismiss                       → 204
+```
 
-On the transcript, a pending draft is a dashed grey underline, and a line's
-footer counts the drafts waiting. The student's Suggestions tab says the tutor
-reviews them first and shows no drafts or run. Confirmed notes appear in the
-student's transcript and queue like any other note.
+- **Confirm** inserts an annotation with `source: "auto"`, authored by the
+  confirming tutor, and creates its review card. The note and type default to
+  the draft's note and `pronunciation`. The suggestion stays, marked
+  `confirmed`.
+- **Dismiss** marks the suggestion `dismissed` and writes nothing else.
+
+Both need the lesson's tutor. A suggestion that is no longer pending gets 409.
 
 ## Worker authorization
 
-Replicate holds no Convex Auth token and cannot send custom headers on a
-webhook, so authorization travels in the URL. Each run gets two tokens:
+Replicate holds no session and cannot send custom headers on a webhook, so
+authorization travels in the URL. Each run gets two tokens:
 
 ```text
 token = HMAC-SHA256(SCORING_CALLBACK_SECRET, "<purpose>:<runId>")   # hex
 ```
 
 `purpose` is `audio` or `callback`. `authorizeRun` in
-[`http.ts`](../packages/convex/convex/http.ts) checks the token before it reads
-a body or loads a row:
+[`scoring.ts`](../src/worker/scoring.ts) checks the token before
+[`routes/scoring.ts`](../src/worker/routes/scoring.ts) reads a body or loads a
+row:
 
 | Status | Cause                                                     |
 | ------ | --------------------------------------------------------- |
@@ -138,39 +148,33 @@ callback route and the reverse. The secret itself is never sent anywhere.
 Rotating it invalidates every outstanding token, and runs in flight expire.
 
 `/scoring/audio` serves the lesson recording only while its run is `queued`,
-`transcribing` or `scoring`, with `Cache-Control: private, no-store`. The same
-20 MB response limit applies as for [`/lessonAudio`](auth.md#recording-audio).
+`transcribing` or `scoring`, with `Cache-Control: private, no-store`.
 
-Webhook delivery can repeat and the expiry job can race it, so every terminal
-path is idempotent. `patchRun` refuses to change a finished run, `acceptResult`
-deletes the bytes of a result that arrives for a run no longer `transcribing`,
-and the route answers 200 either way.
-
-A lesson's word-level output can approach Convex's document size limit, so the
-raw output is always stored as a file (`pronunciationRuns.resultStorageId`) and
-the row keeps counts only.
+Webhook delivery can repeat and the expiry job can race it. `moveRun` changes a
+run's status only from the states it expects, so only the first delivery moves
+the run on, and a late or repeated delivery gets 200 and changes nothing.
 
 ## Retry scoring
 
-`retryRecordings.attach` schedules `retryScoring.score` for each saved take. It
-returns without doing anything when `OPENPRONOUNCE_URL` is unset.
+Saving a take sends a `score-retry` job when `OPENPRONOUNCE_URL` is set.
+`scoreRetry` in [`retries.ts`](../src/worker/retries.ts) runs it:
 
 1. The expected text is the phrase the student was asked to say. For a note
    anchored to a range it is that range of the line's text. For a line-level
    note it is the whole line. A take whose expected text is empty or longer than
    600 characters is not scored.
-2. The action posts one multipart request to `<OPENPRONOUNCE_URL>/pronunciation`
-   with `file` (the take, as `retry.webm`), `expected_text` and `lang=en`,
-   adding `Modal-Key` and `Modal-Secret` when both are set.
-3. The `pronunciationScores` row (`scoring`, then `complete` or `failed`) keeps
-   the `score`, what the recognizer heard (`transcript`), the expected text, and
-   up to 12 word errors with expected and heard phonemes, highest confidence
-   first. The full response is stored as a file (`detailStorageId`).
+2. It posts one multipart request to `<OPENPRONOUNCE_URL>/pronunciation` with
+   `file` (the take, as `retry.webm`), `expected_text` and `lang=en`, adding
+   `Modal-Key` and `Modal-Secret` when both are set.
+3. The `retry_scores` row (`scoring`, then `complete` or `failed`) keeps the
+   `score`, what the recognizer heard (`transcript`), the expected text, and up
+   to 12 word errors with expected and heard phonemes, highest confidence first.
+   The full response is not stored.
 
-Takes show the score as `n/100`, what was heard, and each word as
-`/expected/ → /heard/` with a percentage. A worker error is recorded on the take
-and shown there. The score does not feed the SM-2 grade. Deleting a take deletes
-its score, and deleting its note deletes both.
+When OpenPronounce is starting or overloaded, the job retries after 30 seconds.
+Any other error retries at once. After 10 attempts the error is recorded on the
+take. The score does not feed the SM-2 grade. Deleting a take deletes its score,
+and deleting its note deletes both.
 
 Only retry takes are sent to OpenPronounce, never a lesson recording: the server
 loads the whole waveform and runs unchunked inference, so it needs phrase-length

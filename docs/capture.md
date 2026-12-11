@@ -28,8 +28,8 @@ in the source tree.
    red **REC** badge. Tab capture mutes the tab, so the extension routes the
    captured audio back to your speakers.
 6. The lesson appears on the dashboard. A finished lesson has status `ready`, an
-   `audioStorageId`, an `audioDurationMs`, and an `audioOffsetMs`. Inspect them
-   with `bunx convex data lessonSessions` from `packages/convex`.
+   `audio_key`, an `audio_duration_ms`, and an `audio_offset_ms`. Inspect them
+   with `bunx wrangler d1 execute DB --local --command "select * from lessons"`.
 
 ## What the panel tells you
 
@@ -43,9 +43,9 @@ in the source tree.
 
 ## How it works
 
-- **Starting.** **Start lesson** calls `lessonSessions.startSession`, which
-  refuses unless both paired users have `standingConsent` set at that moment.
-  See [auth.md](auth.md#consent).
+- **Starting.** **Start lesson** calls `POST /api/lessons`, which refuses unless
+  both paired users have `standingConsent` set at that moment. See
+  [auth.md](auth.md#consent).
 - **Captions.**
   [`content/captions.ts`](../apps/extension/src/content/captions.ts) watches the
   caption panel and emits a row once its text settles. Rows become lines by
@@ -64,18 +64,26 @@ in the source tree.
     captured.
 
   The service worker batches rows (up to 50, flushed every 4 seconds) into
-  `transcriptLines.append`. Each row carries an `order`, and `append` skips an
-  `order` that already exists, so a retried batch inserts nothing twice.
+  `POST /api/lessons/:id/lines`. Each row carries an `order`, and
+  [`appendLines`](../src/worker/lessons.ts) skips an `order` the lesson already
+  holds, so a retried batch inserts nothing twice. It returns
+  `{ inserted, skipped }` and refuses with 409 once the lesson stops recording.
+  A caption's speaker label is matched to the tutor or student whose name is the
+  same, ignoring case.
 
 - **Audio.** The offscreen document
   ([`offscreen/recorder.ts`](../apps/extension/src/offscreen/recorder.ts)) mixes
   the tab stream and the microphone into one `MediaRecorder` stream at 32 kbps
   WebM/Opus, about 14 MB an hour. It buffers the whole lesson and uploads once
-  on **Stop lesson**, through `generateAudioUploadUrl` and `attachAudio`.
-- **Time.** `transcriptLines.startMs` and `endMs` share one origin with the
-  recording: the instant the service worker starts the lesson. To seek the audio
-  to a line, use `startMs - audioOffsetMs`. WebM written by `MediaRecorder`
-  carries no duration, so `audioDurationMs` is stored on the session.
+  on **Stop lesson**: `POST /api/lessons/:id/finish`, then
+  `PUT /api/lessons/:id/audio?durationMs=&offsetMs=` with the WebM as the body.
+  The upload needs a `Content-Length` (411 without one) and at most 100 MB (413
+  above it). A new upload replaces the old recording. A lesson whose recording
+  never arrives is closed with `POST /api/lessons/:id/abandon-audio`.
+- **Time.** A line's `startMs` and `endMs` share one origin with the recording:
+  the instant the service worker starts the lesson. To seek the audio to a line,
+  use `startMs - audioOffsetMs`. WebM written by `MediaRecorder` carries no
+  duration, so `audioDurationMs` is stored on the lesson.
 - **Token.** The token comes from the website's handoff and is never renewed by
   the extension. The service worker reads its `exp` claim
   ([`background/auth.ts`](../apps/extension/src/background/auth.ts)) and treats

@@ -30,8 +30,7 @@ own controls.
 
 ## Scheduling
 
-[`model/scheduling.ts`](../packages/convex/convex/model/scheduling.ts)
-implements SM-2:
+[`scheduling.ts`](../src/worker/scheduling.ts) implements SM-2:
 
 - A pass (grade 3 or more) after zero passes schedules 1 day, after one pass 6
   days, and after that `round(interval × ease)`.
@@ -53,26 +52,26 @@ The four buttons map to SM-2 grades in
 | Easy   | `4` | 5     | +0.10       |
 
 A failed card comes back the next day. There are no same-day learning steps.
-`reviewCards.grade` accepts the full SM-2 range 0 to 5; the UI sends 2 to 5. The
-**Again** button uses grade 2: it stays in SM-2's failure band without the
-larger ease penalty of grade 0.
+`POST /api/cards/:id/grade` accepts the full SM-2 range 0 to 5; the UI sends 2
+to 5. The **Again** button uses grade 2: it stays in SM-2's failure band without
+the larger ease penalty of grade 0.
 
 ## Card lifecycle
 
-- **Creation.** `annotations.create` inserts the note and its `reviewCards` row
-  in one mutation. `scoring.confirmSuggestion` does the same for a confirmed
-  suggestion. Both call `createForAnnotation`
-  ([`model/reviewCards.ts`](../packages/convex/convex/model/reviewCards.ts)). A
-  new card is due immediately.
-- **Editing.** `annotations.update` changes a note's text or type and leaves its
+- **Creation.** `createAnnotation` writes the note and its `cards` row in one D1
+  batch. `confirmSuggestion` does the same for a confirmed suggestion. Both
+  build the statements with `insertAnnotation`
+  ([`annotations.ts`](../src/worker/annotations.ts)). A new card is due
+  immediately.
+- **Editing.** `updateAnnotation` changes a note's text or type and leaves its
   card's schedule alone.
-- **Deletion.** `annotations.remove` deletes the card, every retry on it, the
+- **Deletion.** `removeAnnotation` deletes the card, every retry on it, the
   stored audio of each, and each retry's score.
 
 ## Retry recordings
 
-A retry is a row in `retryRecordings`, separate from the lesson audio. The
-browser records with `getUserMedia` and `MediaRecorder`
+A retry is a row in `retries`, separate from the lesson audio. The browser
+records with `getUserMedia` and `MediaRecorder`
 ([`use-mic-recorder.ts`](../apps/web/src/lib/use-mic-recorder.ts)). This is the
 website's own microphone permission, unrelated to the extension's.
 
@@ -81,26 +80,27 @@ website's own microphone permission, unrelated to the extension's.
   A browser without `MediaRecorder` says so instead of showing a dead button.
 - **Duration.** It is measured while recording and sent with the upload, since
   `MediaRecorder` writes WebM without one.
-- **Limits.** The recorder stops itself at 60 seconds. `retryRecordings.attach`
-  refuses a duration that is not positive or exceeds 120 seconds, and a card
-  holds at most 20 takes. When `attach` rejects a take, it deletes the uploaded
-  bytes unless a saved retry already points at them.
+- **Upload.** `POST /api/cards/:id/retries?durationMs=` with the take as the
+  body returns 201 and the retry's id. `DELETE /api/retries/:id` removes it.
+- **Limits.** The recorder stops itself at 60 seconds.
+  [`checkRetry`](../src/worker/retries.ts) refuses a duration that is not
+  positive or exceeds 120 seconds, and a card holds at most 20 takes. A take is
+  at most 10 MB. Every check runs before the body is read, so a refused take
+  stores nothing.
 - **Which notes.** Only `pronunciation` and `filler` notes accept takes.
   `supportsRetry` in
   [`annotation-types.ts`](../apps/web/src/lib/annotation-types.ts) hides the
-  recorder. `requireRetryableCard` in
-  [`retryRecordings.ts`](../packages/convex/convex/retryRecordings.ts) refuses
-  the write in both `generateUploadUrl` and `attach`. Changing a note's type
-  later leaves its takes listed and playable but offers no new recording.
-- **Playback.** Takes are served from `/retryAudio`
+  recorder, and `checkRetry` refuses the upload. Changing a note's type later
+  leaves its takes listed and playable but offers no new recording.
+- **Playback.** Takes are served from `GET /api/retries/:id/audio`
   ([auth.md](auth.md#recording-audio)).
 - **Scoring.** When a pronunciation worker is configured, each saved take is
   scored. See [scoring.md](scoring.md#retry-scoring).
 
 ## Trends
 
-`trends.forCurrentPair` reads every transcript line and note of the pair's
-lessons and writes nothing.
+`GET /api/trends` ([`trends.ts`](../src/worker/trends.ts)) reads every
+transcript line and note of the pair's lessons and writes nothing.
 
 - **Words per minute.** All transcribed words over the time from the lesson
   start to the end of the last caption (the last line's `endMs`). A lesson with
