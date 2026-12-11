@@ -88,11 +88,31 @@ export type ExtensionMessage =
       token: string;
       account?: string | null;
     }
-  | { type: "verbatim:ping" };
+  | { type: "verbatim:ping" }
+  /** Opens the extension's page that asks for the microphone. */
+  | { type: "verbatim:allowMicrophone" };
 
 export type ExtensionReply = { ok: true; extensionVersion: string } | { ok: false; error: string };
 
-export type Partner = { id: string; name: string; role: Role | null };
+export type MicrophoneState = "granted" | "prompt" | "denied" | "unknown";
+
+/** The ping reply: what the setup checklist needs to know about this browser. */
+export type ExtensionStatus =
+  | {
+      ok: true;
+      extensionVersion: string;
+      /** The extension holds a token the server has not rejected. */
+      connected: boolean;
+      /** The account the token was issued to, when the site named it. */
+      account: string | null;
+      microphone: MicrophoneState;
+    }
+  | { ok: false; error: string };
+
+export type Partner = { id: string; name: string; role: Role | null; standingConsent: boolean };
+
+/** Who sent an invite, and the role accepting it gives the viewer. */
+export type InvitePreview = { inviter: { name: string; role: Role }; role: Role };
 
 export type Me = {
   id: string;
