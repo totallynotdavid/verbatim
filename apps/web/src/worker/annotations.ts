@@ -1,10 +1,17 @@
 import { eq, inArray } from "drizzle-orm";
-import { MAX_CORRECTION_LENGTH, type AnnotationSource, type AnnotationType } from "@verbatim/contract";
+import {
+  MAX_CORRECTION_LENGTH,
+  MAX_MODEL_TAKE_MS,
+  type AnnotationSource,
+  type AnnotationType,
+  type ModelTake,
+} from "@verbatim/contract";
 import { ownLesson, type Lesson } from "./access";
 import { batch, type Db } from "./db/client";
 import { annotations, cards, lines, retries } from "./db/schema";
 import { forbidden, notFound, Refused } from "./errors";
 import { newCardState } from "./scheduling";
+import { putAudio, serveObject } from "./storage";
 import type { User } from "./users";
 
 export const MAX_NOTE_LENGTH = 2000;
@@ -160,7 +167,80 @@ export async function updateAnnotation(
   await db.update(annotations).set(changes).where(eq(annotations.id, annotation.id));
 }
 
-/** Removes a note. Its card, retries and scores cascade; the retry audio is deleted from R2. */
+export const MAX_MODEL_BYTES = 3_000_000;
+
+type Annotation = typeof annotations.$inferSelect;
+
+/** The key's id changes with each take, so a cached old take is never played. */
+export function modelTake(annotation: Annotation): ModelTake | null {
+  if (annotation.modelAudioKey === null || annotation.modelDurationMs === null) return null;
+  const take = annotation.modelAudioKey.split("/").pop();
+  return {
+    url: `/api/annotations/${annotation.id}/model?take=${take}`,
+    durationMs: annotation.modelDurationMs,
+  };
+}
+
+/** Every check runs before the upload is read, so a refused take costs no bytes. */
+export async function checkModelTake(
+  db: Db,
+  user: User,
+  annotationId: string,
+  durationMs: number,
+): Promise<Annotation> {
+  const annotation = await authoredAnnotation(db, user, annotationId);
+  if (durationMs > MAX_MODEL_TAKE_MS) {
+    throw new Refused(`A model recording cannot be longer than ${MAX_MODEL_TAKE_MS / 1000} seconds`);
+  }
+  return annotation;
+}
+
+/** Stores the author's take and replaces the one before it. */
+export async function saveModelTake(
+  db: Db,
+  bucket: R2Bucket,
+  annotation: Annotation,
+  upload: { request: Request; size: number; durationMs: number },
+): Promise<ModelTake> {
+  const key = `models/${crypto.randomUUID()}`;
+  await putAudio(bucket, key, upload.request, upload.size);
+  const fields = { modelAudioKey: key, modelDurationMs: Math.round(upload.durationMs) };
+  await db.update(annotations).set(fields).where(eq(annotations.id, annotation.id));
+  if (annotation.modelAudioKey !== null) await bucket.delete(annotation.modelAudioKey);
+  return modelTake({ ...annotation, ...fields })!;
+}
+
+export async function removeModelTake(
+  db: Db,
+  bucket: R2Bucket,
+  user: User,
+  annotationId: string,
+): Promise<void> {
+  const annotation = await authoredAnnotation(db, user, annotationId);
+  if (annotation.modelAudioKey === null) return;
+  await db
+    .update(annotations)
+    .set({ modelAudioKey: null, modelDurationMs: null })
+    .where(eq(annotations.id, annotation.id));
+  await bucket.delete(annotation.modelAudioKey);
+}
+
+/** Both people of the pair hear the model take. */
+export async function serveModelTake(
+  db: Db,
+  bucket: R2Bucket,
+  user: User,
+  annotationId: string,
+  request: Request,
+): Promise<Response> {
+  const annotation = await db.select().from(annotations).where(eq(annotations.id, annotationId)).get();
+  if (!annotation) throw notFound("Annotation not found");
+  await ownLesson(db, user, annotation.lessonId);
+  if (annotation.modelAudioKey === null) throw notFound("That note has no model recording");
+  return serveObject(bucket, annotation.modelAudioKey, request, "private, max-age=86400, immutable");
+}
+
+/** Removes a note. Its card, retries and scores cascade; their audio and the model take are deleted from R2. */
 export async function removeAnnotation(
   db: Db,
   bucket: R2Bucket,
@@ -179,6 +259,7 @@ export async function removeAnnotation(
         ),
       )
   ).map((row) => row.key);
+  if (annotation.modelAudioKey !== null) keys.push(annotation.modelAudioKey);
   await db.delete(annotations).where(eq(annotations.id, annotation.id));
   if (keys.length > 0) await bucket.delete(keys);
 }

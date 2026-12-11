@@ -2,6 +2,7 @@ import { and, asc, eq, gt, inArray, lte, sql, type SQLWrapper } from "drizzle-or
 import { alias } from "drizzle-orm/sqlite-core";
 import type { AudioRef, DueCard, ReviewQueue, RetryView } from "@verbatim/contract";
 import { ownCard } from "./access";
+import { modelTake } from "./annotations";
 import type { Db } from "./db/client";
 import { annotations, cards, lessons, lines, retries, retryScores, users } from "./db/schema";
 import { applyReview, DAY_MS, type Grade, type ScheduledState } from "./scheduling";
@@ -112,6 +113,7 @@ export async function reviewQueue(db: Db, user: User): Promise<ReviewQueue | nul
         authorName,
         source: annotation.source,
         createdAt: annotation.createdAt,
+        model: modelTake(annotation),
       },
       line: {
         text: line.text,

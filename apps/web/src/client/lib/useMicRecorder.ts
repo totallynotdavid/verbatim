@@ -35,7 +35,7 @@ function microphoneError(cause: unknown): string {
   return cause instanceof Error ? cause.message : "The microphone could not start.";
 }
 
-export function useMicRecorder(): MicRecorder {
+export function useMicRecorder(maxMs = MAX_TAKE_MS): MicRecorder {
   const supported = typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +111,7 @@ export function useMicRecorder(): MicRecorder {
       const tick = () => {
         const elapsed = performance.now() - startedAt;
         setElapsedMs(elapsed);
-        if (elapsed >= MAX_TAKE_MS) {
+        if (elapsed >= maxMs) {
           stop();
           return;
         }
@@ -119,7 +119,7 @@ export function useMicRecorder(): MicRecorder {
       };
       frameRef.current = requestAnimationFrame(tick);
     })();
-  }, [release, stop, dropTake]);
+  }, [release, stop, dropTake, maxMs]);
 
   const discard = useCallback(() => {
     dropTake();

@@ -7,6 +7,7 @@ import type {
   IssuedToken,
   LessonSummary,
   Me,
+  ModelTake,
   Question,
   Review,
   ReviewQueue,
@@ -90,6 +91,9 @@ export const api = {
   editNote: (id: string, patch: { type?: AnnotationType; note?: string; correction?: string | null }) =>
     request<void>(`/annotations/${id}`, "PATCH", patch),
   removeNote: (id: string) => request<void>(`/annotations/${id}`, "DELETE"),
+  saveModelTake: (id: string, take: Blob, durationMs: number) =>
+    request<ModelTake>(`/annotations/${id}/model?durationMs=${Math.round(durationMs)}`, "PUT", take),
+  removeModelTake: (id: string) => request<void>(`/annotations/${id}/model`, "DELETE"),
 
   queue: () => request<ReviewQueue>("/cards/due"),
   grade: (cardId: string, grade: number) => request<unknown>(`/cards/${cardId}/grade`, "POST", { grade }),

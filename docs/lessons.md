@@ -96,8 +96,16 @@ A note has one of six types, each with its own highlight colour:
   ([`Correction.tsx`](../apps/web/src/client/review/Correction.tsx),
   [`wordDiff.ts`](../apps/web/src/client/lib/wordDiff.ts)). A retry of a note
   with a correction is scored against it; see [study-loop.md](study-loop.md).
+- **Model recording.** Under a note, its author can click **Record how to say
+  it** and record the words as they should sound, up to 30 seconds. After a
+  preview, **Keep recording** saves it, **Record again** replaces it and
+  **Remove recording** deletes it. The other person sees a player only
+  ([`ModelTake.tsx`](../apps/web/src/client/review/ModelTake.tsx)). The routes
+  are `PUT`, `GET` and `DELETE /api/annotations/:id/model`; `PUT` takes the raw
+  audio body with `?durationMs=`, at most 3 MB.
 - Both people see both people's notes. Only a note's author can edit or delete
-  it. Deleting a note deletes its card, retries and their recordings.
+  it. Deleting a note deletes its card, retries, model recording and their
+  audio.
 - Every note creates one review card for the student. See
   [study-loop.md](study-loop.md).
 - A note's `source` is `tutor` for typed notes and `auto` for a suggestion the

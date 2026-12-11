@@ -11,7 +11,16 @@ import {
   RUBRIC_RATINGS,
   TOPICS,
 } from "@verbatim/contract";
-import { createAnnotation, removeAnnotation, updateAnnotation } from "../annotations";
+import {
+  checkModelTake,
+  createAnnotation,
+  MAX_MODEL_BYTES,
+  removeAnnotation,
+  removeModelTake,
+  saveModelTake,
+  serveModelTake,
+  updateAnnotation,
+} from "../annotations";
 import { issueToken, listTokens, revokeToken } from "../api-tokens";
 import { gradeCard, reviewQueue } from "../cards";
 import { connect } from "../db/client";
@@ -110,6 +119,7 @@ const schemas = {
   search: z.object({ q: z.string() }),
   grade: z.object({ grade: z.number().int().min(0).max(5) }),
   retry: z.object({ durationMs: z.coerce.number().positive() }),
+  take: z.object({ durationMs: z.coerce.number().positive() }),
   question: z.object({
     topic: z.enum(TOPICS),
     difficulty: z.enum(DIFFICULTIES),
@@ -254,6 +264,23 @@ api.patch("/annotations/:id", body(schemas.annotationPatch), async (c) => {
 
 api.delete("/annotations/:id", async (c) => {
   await removeAnnotation(connect(c.env), c.env.AUDIO, c.get("user"), c.req.param("id"));
+  return c.body(null, 204);
+});
+
+api.put("/annotations/:id/model", query(schemas.take), async (c) => {
+  const size = declaredSize(c.req.raw, MAX_MODEL_BYTES, "model recording");
+  const { durationMs } = c.req.valid("query");
+  const db = connect(c.env);
+  const annotation = await checkModelTake(db, c.get("user"), c.req.param("id"), durationMs);
+  return c.json(await saveModelTake(db, c.env.AUDIO, annotation, { request: c.req.raw, size, durationMs }));
+});
+
+api.get("/annotations/:id/model", async (c) =>
+  serveModelTake(connect(c.env), c.env.AUDIO, c.get("user"), c.req.param("id"), c.req.raw),
+);
+
+api.delete("/annotations/:id/model", async (c) => {
+  await removeModelTake(connect(c.env), c.env.AUDIO, c.get("user"), c.req.param("id"));
   return c.body(null, 204);
 });
 

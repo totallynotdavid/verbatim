@@ -153,6 +153,9 @@ export const annotations = sqliteTable(
       .references(() => users.id),
     source: text().$type<AnnotationSource>().notNull(),
     createdAt: integer("created_at").notNull(),
+    /** The author's recording of how to say it; both are null without one. */
+    modelAudioKey: text("model_audio_key"),
+    modelDurationMs: integer("model_duration_ms"),
   },
   (table) => [index("annotations_lesson").on(table.lessonId)],
 );

@@ -24,6 +24,10 @@ async function notedLesson() {
   return { tutor, student, lessonId, lineIds, annotationId, cardId: queue.due[0]!.id };
 }
 
+/** The R2 object behind a model take's URL. */
+const storedModel = (url: string) =>
+  env.AUDIO.get(`models/${new URL(url, "http://x").searchParams.get("take")}`);
+
 const recordRetry = (client: Client, cardId: string, query: string, bytes = 512) =>
   client.send(`/api/cards/${cardId}/retries?${query}`, {
     method: "POST",
@@ -240,6 +244,34 @@ describe("retry takes", () => {
     expect(await student.call<ReviewQueue>("/api/cards/due")).toMatchObject({ due: [] });
     expect(await tutor.status(`/api/retries/${retryId}/audio`)).toBe(404);
     expect(await env.AUDIO.get(`retries/${retryId}`)).toBeNull();
+  });
+
+  it("lets the note's author record a model take that both people hear on the card", async () => {
+    const { tutor, student, annotationId } = await notedLesson();
+    const recordModel = (client: Client, query: string, bytes = 256) =>
+      client.send(`/api/annotations/${annotationId}/model?${query}`, {
+        method: "PUT",
+        raw: { body: audioBytes(bytes), type: "audio/webm;codecs=opus" },
+      });
+
+    expect((await recordModel(student, "durationMs=2000")).status).toBe(403);
+    expect((await recordModel(tutor, "durationMs=31000")).status).toBe(400);
+    expect((await recordModel(tutor, "durationMs=2000", 3_000_001)).status).toBe(413);
+
+    const first = (await (await recordModel(tutor, "durationMs=2000")).json()) as { url: string };
+    const second = (await (await recordModel(tutor, "durationMs=2500", 300)).json()) as { url: string };
+    expect(second.url).not.toBe(first.url);
+    const { model } = (await student.call<ReviewQueue>("/api/cards/due")).due[0]!.annotation;
+    expect(model).toEqual({ url: second.url, durationMs: 2500 });
+    const audio = await student.send(model!.url);
+    expect(new Uint8Array(await audio.arrayBuffer())).toEqual(audioBytes(300));
+    expect(await storedModel(first.url)).toBeNull();
+
+    expect(await student.status(`/api/annotations/${annotationId}/model`, "DELETE")).toBe(403);
+    await tutor.call(`/api/annotations/${annotationId}/model`, "DELETE");
+    expect((await student.call<ReviewQueue>("/api/cards/due")).due[0]!.annotation.model).toBeNull();
+    expect(await student.status(model!.url)).toBe(404);
+    expect(await storedModel(second.url)).toBeNull();
   });
 });
 

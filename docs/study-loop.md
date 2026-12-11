@@ -13,7 +13,9 @@ it has any, and its correction as `Say: "…"`
 ([`Queue.tsx`](../apps/web/src/client/pages/Queue.tsx)).
 
 1. **Play original** plays the clip from that card's lesson recording, with the
-   same 250 ms padding as the transcript. `space` plays it again.
+   same 250 ms padding as the transcript. `space` plays it again. When the
+   note's author recorded how to say it ([lessons.md](lessons.md)), a player
+   under it reads "Hear it said by …".
 2. On a **pronunciation** or **filler** card, or any card whose note has a
    correction, the **Say it again** section offers **Record a take**. The first
    take opens the browser's microphone prompt. While recording, the button reads
@@ -70,7 +72,7 @@ the larger ease penalty of grade 0.
 - **Editing.** `updateAnnotation` changes a note's text or type and leaves its
   card's schedule alone.
 - **Deletion.** `removeAnnotation` deletes the card, every retry on it, the
-  stored audio of each, and each retry's score.
+  stored audio of each, each retry's score, and the note's model recording.
 
 ## Retry recordings
 

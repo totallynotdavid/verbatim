@@ -93,22 +93,22 @@ users ─┬─ partner_id ─▶ users
                                             └─▶ runs ─▶ suggestions
 ```
 
-| Table            | Holds                                                                                                                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `users`          | Google email and name, `role`, `partner_id`, `standing_consent`, a one-time `invite_code`, and `session_version`.                                                                                |
-| `login_attempts` | Failed bearer tokens per address and any lockout.                                                                                                                                                |
-| `api_tokens`     | An extension token: its name, SHA-256 and last use.                                                                                                                                              |
-| `lessons`        | One lesson: tutor, student, an optional `title`, times, `status` (`planned` before it records), the recording (`audio_key`, duration, offset) and both consent values as they were at the start. |
-| `agenda_items`   | A topic or reading on a lesson: `kind`, the topic or reading title, the passage, and `author_id`.                                                                                                |
-| `lines`          | One caption line: text, `start_ms`, `end_ms`, `ord`, and the speaker. Text and `ord` never change.                                                                                               |
-| `annotations`    | A note on a line: `type`, an optional character range, the text, an optional `correction`, `author_id`, and `source` (`tutor` or `auto`).                                                        |
-| `cards`          | SM-2 state for one note, in the student's queue.                                                                                                                                                 |
-| `retries`        | A student's take at a flagged phrase: its R2 key and duration.                                                                                                                                   |
-| `retry_scores`   | OpenPronounce's result for one take.                                                                                                                                                             |
-| `questions`      | The question bank: topic, difficulty, prompt, tags.                                                                                                                                              |
-| `segments`       | Transcript lines where the student answered one question, with the tutor's rubric.                                                                                                               |
-| `runs`           | One WhisperX analysis of a lesson: status, prediction id, counts, error.                                                                                                                         |
-| `suggestions`    | A flagged word waiting for the tutor: note, range, confidence, `status`, and once confirmed the `annotation_id`.                                                                                 |
+| Table            | Holds                                                                                                                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`          | Google email and name, `role`, `partner_id`, `standing_consent`, a one-time `invite_code`, and `session_version`.                                                                                     |
+| `login_attempts` | Failed bearer tokens per address and any lockout.                                                                                                                                                     |
+| `api_tokens`     | An extension token: its name, SHA-256 and last use.                                                                                                                                                   |
+| `lessons`        | One lesson: tutor, student, an optional `title`, times, `status` (`planned` before it records), the recording (`audio_key`, duration, offset) and both consent values as they were at the start.      |
+| `agenda_items`   | A topic or reading on a lesson: `kind`, the topic or reading title, the passage, and `author_id`.                                                                                                     |
+| `lines`          | One caption line: text, `start_ms`, `end_ms`, `ord`, and the speaker. Text and `ord` never change.                                                                                                    |
+| `annotations`    | A note on a line: `type`, an optional character range, the text, an optional `correction`, `author_id`, `source` (`tutor` or `auto`), and the author's model recording (`model_audio_key`, duration). |
+| `cards`          | SM-2 state for one note, in the student's queue.                                                                                                                                                      |
+| `retries`        | A student's take at a flagged phrase: its R2 key and duration.                                                                                                                                        |
+| `retry_scores`   | OpenPronounce's result for one take.                                                                                                                                                                  |
+| `questions`      | The question bank: topic, difficulty, prompt, tags.                                                                                                                                                   |
+| `segments`       | Transcript lines where the student answered one question, with the tutor's rubric.                                                                                                                    |
+| `runs`           | One WhisperX analysis of a lesson: status, prediction id, counts, error.                                                                                                                              |
+| `suggestions`    | A flagged word waiting for the tutor: note, range, confidence, `status`, and once confirmed the `annotation_id`.                                                                                      |
 
 Rows hold R2 keys, never URLs. Audio is read only through the routes in
 [auth](auth.md#recording-audio) and [scoring](scoring.md#worker-authorization).

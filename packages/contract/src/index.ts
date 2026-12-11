@@ -34,6 +34,9 @@ export const RETRY_TYPES: readonly AnnotationType[] = ["pronunciation", "filler"
 /** A correction is a phrase the student says in one take, so it stays short. */
 export const MAX_CORRECTION_LENGTH = 600;
 
+/** A model take says one note's words, so the recorder stops itself at this length. */
+export const MAX_MODEL_TAKE_MS = 30_000;
+
 /** A note asks for a recorded take when it is about sound, or when it proposes wording to say. */
 export const takesRetry = (note: { type: AnnotationType; correction: string | null }) =>
   RETRY_TYPES.includes(note.type) || note.correction !== null;
@@ -141,6 +144,9 @@ export type LessonSummary = {
 
 export type AudioRef = { url: string; durationMs: number | null; offsetMs: number };
 
+/** The tutor's recording of how to say a noted line. */
+export type ModelTake = { url: string; durationMs: number };
+
 export type LineView = {
   id: string;
   speakerId: string | null;
@@ -166,6 +172,7 @@ export type AnnotationView = {
   isOwn: boolean;
   source: AnnotationSource;
   createdAt: number;
+  model: ModelTake | null;
 };
 
 export type RunView = {
@@ -288,6 +295,7 @@ export type DueCard = {
     authorName: string | null;
     source: AnnotationSource;
     createdAt: number;
+    model: ModelTake | null;
   };
   line: { text: string; startMs: number; endMs: number; speakerName: string | null };
   lesson: { id: string; startedAt: number; audio: AudioRef | null };

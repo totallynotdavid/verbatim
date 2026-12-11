@@ -706,6 +706,12 @@
     height: var(--field);
   }
 
+  .model-take audio {
+    flex: 1 1 14rem;
+    min-width: 0;
+    height: var(--field);
+  }
+
   .misses {
     display: flex;
     flex-wrap: wrap;

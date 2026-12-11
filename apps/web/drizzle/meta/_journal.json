@@ -15,6 +15,13 @@
       "when": 1797008599034,
       "tag": "0001_busy_changeling",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797020167520,
+      "tag": "0002_motionless_terror",
+      "breakpoints": true
     }
   ]
 }

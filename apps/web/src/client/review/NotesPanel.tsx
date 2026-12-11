@@ -10,6 +10,7 @@ import { api, errorMessage } from "../lib/api";
 import { NOTE_TYPES } from "../lib/labels";
 import { Badge, Empty, ErrorText, MarkedLine } from "../ui";
 import { CorrectionField, noteRange, notedText, proposedWording, WordDiff } from "./Correction";
+import { ModelPlayer, ModelTakeActions } from "./ModelTake";
 
 export function NotesPanel(props: {
   review: Review;
@@ -142,25 +143,32 @@ function NoteRow(props: {
             </p>
           )}
           {note.note && <p>{note.note}</p>}
+          <ModelPlayer note={note} />
         </>
       )}
       {note.isOwn && !editing && (
-        <div className="row">
-          <button type="button" className="button quiet small" onClick={() => setEditing(true)}>
-            Edit
-          </button>
-          <button
-            type="button"
-            className="button quiet small danger"
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm("Delete this note? Its review card goes with it."))
-                void act(() => api.removeNote(note.id));
-            }}
-          >
-            Delete
-          </button>
-        </div>
+        <ModelTakeActions
+          note={note}
+          reload={props.reload}
+          edit={
+            <button type="button" className="button quiet small" onClick={() => setEditing(true)}>
+              Edit
+            </button>
+          }
+          remove={
+            <button
+              type="button"
+              className="button quiet small danger"
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm("Delete this note? Its review card goes with it."))
+                  void act(() => api.removeNote(note.id));
+              }}
+            >
+              Delete
+            </button>
+          }
+        />
       )}
       <ErrorText>{error}</ErrorText>
     </li>

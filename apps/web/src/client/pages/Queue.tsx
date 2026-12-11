@@ -147,6 +147,12 @@ function CardView(props: {
         )}
         <ErrorText>{player.error}</ErrorText>
       </div>
+      {card.annotation.model && (
+        <div className="row wrap model-take">
+          <span className="muted">Hear it said by {card.annotation.authorName ?? "your partner"}:</span>
+          <audio src={card.annotation.model.url} controls preload="none" />
+        </div>
+      )}
       {(canRetry || card.retries.length > 0) && (
         <Retries card={card} me={props.me} canRecord={canRetry} reload={props.reload} />
       )}

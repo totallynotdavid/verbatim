@@ -58,6 +58,7 @@ export function PrivacyPage() {
               you click the extension's toolbar button on it or press its shortcut.
             </li>
             <li>The notes the tutor writes on the lesson, and the interview questions and scores.</li>
+            <li>A recording the author of a note makes of how its words should sound.</li>
             <li>The takes the student records to practise a line, and their pronunciation scores.</li>
           </ul>
           <p>Only the tutor and the student of a pair can open its lessons, recordings and notes.</p>
