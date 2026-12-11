@@ -34,6 +34,10 @@ jobs:
           name: verbatim-capture-chrome
           path: apps/extension/.output/*.zip
           if-no-files-found: error
+          # .output is a dot folder, which the action skips by default.
+          include-hidden-files: true
+          # Upload the store zip as is, not wrapped in a second zip.
+          archive: false
 
   deploy:
     name: Deploy verbatim.rising.sh
