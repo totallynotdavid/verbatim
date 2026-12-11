@@ -6,6 +6,7 @@ import type {
   AnnotationType,
   Difficulty,
   LessonStatus,
+  RecordingConsent,
   Role,
   Rubric,
   RunStatus,
@@ -29,7 +30,8 @@ export const users = sqliteTable(
     role: text().$type<Role>(),
     /** Set on both people of a pair, each pointing at the other. */
     partnerId: text("partner_id"),
-    standingConsent: integer("standing_consent", { mode: "boolean" }).notNull().default(false),
+    /** The user's answer to recording their lessons; null until they answer. */
+    recordingConsent: text("recording_consent").$type<RecordingConsent>(),
     /** Cleared when someone redeems it. */
     inviteCode: text("invite_code").unique(),
   },

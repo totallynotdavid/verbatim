@@ -3,6 +3,7 @@ import type { ExtensionStatus, Me } from "@verbatim/contract";
 import { errorMessage } from "../lib/api";
 import { linkExtension, pingExtension } from "../lib/extension";
 import { ErrorText, Link, PageHeader } from "../ui";
+import { InstallSteps } from "./InstallSteps";
 
 type State =
   | { step: "checking" }
@@ -39,7 +40,7 @@ export function ConnectPage({ me }: { me: Me }) {
 
   // The live flag keeps StrictMode's second mount from issuing a second token.
   // A missing extension is looked for again each time the tab regains focus,
-  // which is when the user comes back from the Chrome Web Store.
+  // which is when the user comes back from Chrome's extensions page.
   useEffect(() => {
     let live = true;
     let found = false;
@@ -71,7 +72,7 @@ export function ConnectPage({ me }: { me: Me }) {
               Connected (extension {state.version}). Open a Meet call with {me.partner?.name}, then click the
               Verbatim button in the toolbar or press Alt+Shift+V to record it. You can close this tab.
             </p>
-            {!me.standingConsent && (
+            {me.recordingConsent !== "yes" && (
               <p className="notice">
                 Nothing is recorded until you agree to recording on <Link href="/">your home page</Link>.
               </p>
@@ -79,10 +80,10 @@ export function ConnectPage({ me }: { me: Me }) {
           </>
         )}
         {state.step === "missing" && (
-          <p className="muted">
-            The Verbatim extension is not in this browser yet. Add it to Chrome and come back to this tab: it
-            connects on its own.
-          </p>
+          <>
+            <p className="muted">The Verbatim extension is not in this browser yet.</p>
+            <InstallSteps />
+          </>
         )}
         {state.step === "failed" && (
           <>

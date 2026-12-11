@@ -9,8 +9,9 @@ The Worker serves `verbatim.rising.sh` as a custom domain.
 [`wrangler.jsonc`](../apps/web/wrangler.jsonc) names its D1 database, R2 bucket
 and queue. Run every `wrangler` command on this page from `apps/web`.
 
-The extension is released separately, through the
-[Chrome Web Store](capture.md#chrome-web-store).
+Each deploy also serves the extension as `/verbatim-extension.zip` for loading
+unpacked ([capture](capture.md#installing-from-the-site)). The store release is
+separate ([Chrome Web Store](capture.md#chrome-web-store)).
 
 ## A new Cloudflare account
 

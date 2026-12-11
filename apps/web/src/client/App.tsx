@@ -116,9 +116,6 @@ function Shell({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void> }) {
               {partner}
             </span>
           </p>
-          <Link href="/privacy" className="sidebar-link">
-            Privacy
-          </Link>
         </div>
       </aside>
       <main className="page">

@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import type { Role } from "@verbatim/contract";
+import type { RecordingConsent, Role } from "@verbatim/contract";
 import { isUniqueViolation, type Db } from "./db/client";
 import { users } from "./db/schema";
 
@@ -11,7 +11,7 @@ export type User = {
   sessionVersion: number;
   role: Role | null;
   partnerId: string | null;
-  standingConsent: boolean;
+  recordingConsent: RecordingConsent | null;
   inviteCode: string | null;
 };
 
@@ -22,7 +22,7 @@ const userColumns = {
   sessionVersion: users.sessionVersion,
   role: users.role,
   partnerId: users.partnerId,
-  standingConsent: users.standingConsent,
+  recordingConsent: users.recordingConsent,
   inviteCode: users.inviteCode,
 };
 

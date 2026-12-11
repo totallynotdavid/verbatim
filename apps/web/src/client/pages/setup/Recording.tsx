@@ -4,6 +4,7 @@ import { api } from "../../lib/api";
 import { allowMicrophone, linkExtension, useExtensionStatus } from "../../lib/extension";
 import { go, replace } from "../../lib/location";
 import { ErrorText, Link } from "../../ui";
+import { InstallSteps } from "../InstallSteps";
 import { Back, Question, SETUP, firstName, useAction } from "./shared";
 
 const partnerName = (me: Me) => firstName(me.partner?.name ?? "your partner");
@@ -16,26 +17,25 @@ export function RecordingPage({ me, onChange }: { me: Me; onChange: () => Promis
       title={`Can Verbatim record your lessons with ${partner}?`}
       hint={
         <>
-          Verbatim records a Meet call only after you and {partner} have both agreed. You can change your
-          answer in Settings. <Link href="/privacy">How recordings are kept</Link>
+          Verbatim records a Meet call only when you and {partner} have both said yes. {partner} sees your
+          answer, and you can change it in Settings. <Link href="/privacy">How recordings are kept</Link>
         </>
       }
       missing="Choose whether Verbatim can record your lessons."
       options={[
         { value: "yes", label: "Yes, record our lessons" },
-        { value: "no", label: "Not now" },
+        { value: "no", label: "No, do not record" },
       ]}
-      initial={me.standingConsent ? "yes" : undefined}
+      initial={me.recordingConsent ?? undefined}
       busy={save.busy}
       error={save.error}
       onAnswer={(answer) =>
         void save.run(async () => {
-          const consent = answer === "yes";
-          if (consent !== me.standingConsent) {
-            await api.setConsent(consent);
+          if (answer !== me.recordingConsent) {
+            await api.setConsent(answer);
             await onChange();
           }
-          go(consent ? SETUP.extension : "/");
+          go(answer === "yes" ? SETUP.extension : "/");
         })
       }
     />
@@ -92,9 +92,12 @@ export function ExtensionPage({ me }: { me: Me }) {
       {status === null ? (
         <p className="muted">Looking for the extension…</p>
       ) : !installed ? (
-        <p className="waiting muted" aria-live="polite">
-          Install the Verbatim extension, then come back to this tab. It connects by itself.
-        </p>
+        <div className="stack">
+          <InstallSteps />
+          <p className="waiting muted small-print" aria-live="polite">
+            Waiting for the extension…
+          </p>
+        </div>
       ) : connect.error ? (
         <div className="stack-sm">
           <ErrorText>{connect.error}</ErrorText>

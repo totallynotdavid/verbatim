@@ -97,7 +97,7 @@ users ─┬─ partner_id ─▶ users
 
 | Table            | Holds                                                                                                                                                                                                 |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`          | Google email and name, `role`, `partner_id`, `standing_consent`, a one-time `invite_code`, and `session_version`.                                                                                     |
+| `users`          | Google email and name, `role`, `partner_id`, `recording_consent`, a one-time `invite_code`, and `session_version`.                                                                                    |
 | `login_attempts` | Failed bearer tokens per address and any lockout.                                                                                                                                                     |
 | `api_tokens`     | An extension token: its name, SHA-256 and last use.                                                                                                                                                   |
 | `lessons`        | One lesson: tutor, student, an optional `title`, times, `status` (`planned` before it records), the recording (`audio_key`, duration, offset) and both consent values as they were at the start.      |

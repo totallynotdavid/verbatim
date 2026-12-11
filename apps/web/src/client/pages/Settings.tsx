@@ -45,7 +45,7 @@ function Consent({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void> }) {
     setBusy(true);
     setError(null);
     try {
-      await api.setConsent(!me.standingConsent);
+      await api.setConsent(agreed ? "no" : "yes");
       await reloadMe();
     } catch (cause) {
       setError(errorMessage(cause));
@@ -53,18 +53,24 @@ function Consent({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void> }) {
     setBusy(false);
   };
 
+  const agreed = me.recordingConsent === "yes";
+  const partner = me.partner?.name ?? "Your partner";
+  const partnerAnswer = {
+    yes: `${partner} has agreed.`,
+    no: `${partner} said no.`,
+    none: `${partner} has not answered yet.`,
+  }[me.partner?.recordingConsent ?? "none"];
+
   return (
     <section className="panel stack-sm">
       <h2>Recording</h2>
       <label className="check">
-        <input type="checkbox" checked={me.standingConsent} disabled={busy} onChange={() => void toggle()} />
-        <span>
-          I agree that Meet calls with {me.partner?.name} are recorded, with their captions and audio.
-        </span>
+        <input type="checkbox" checked={agreed} disabled={busy} onChange={() => void toggle()} />
+        <span>I agree that Meet calls with {partner} are recorded, with their captions and audio.</span>
       </label>
       <p className="muted">
-        A lesson is recorded only when both of you agree. Turning this off stops new recordings; past lessons
-        stay.
+        {partnerAnswer} A lesson is recorded only when both of you agree. Turning this off stops new
+        recordings; past lessons stay. <Link href="/privacy">How recordings are kept</Link>
       </p>
       <ErrorText>{error}</ErrorText>
     </section>

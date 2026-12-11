@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `recording_consent` text;

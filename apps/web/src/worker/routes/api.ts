@@ -50,7 +50,7 @@ import {
 } from "../lessons";
 import { addAgendaItem, removeAgendaItem, updateAgendaItem } from "../agenda";
 import { searchLessons } from "../search";
-import { acceptInvite, createInvite, previewInvite, setRole, setStandingConsent, viewer } from "../pairing";
+import { acceptInvite, createInvite, previewInvite, setRecordingConsent, setRole, viewer } from "../pairing";
 import { checkPractice, MAX_PRACTICE_BYTES, removePractice, savePractice, servePractice } from "../practice";
 import { checkRetry, MAX_RETRY_BYTES, removeRetry, saveRetry, serveRetry } from "../retries";
 import { getReview } from "../review";
@@ -76,7 +76,7 @@ const rubricEntry = z.object({
 
 const schemas = {
   role: z.object({ role: z.enum(ROLES) }),
-  consent: z.object({ consent: z.boolean() }),
+  consent: z.object({ consent: z.enum(["yes", "no"]) }),
   invite: z.object({ code: z.string().min(1).max(32) }),
   token: z.object({ name: z.string().trim().min(1).max(80) }),
   audio: z.object({
@@ -171,7 +171,7 @@ api.post("/me/role", body(schemas.role), async (c) => {
 });
 
 api.post("/me/consent", body(schemas.consent), async (c) => {
-  await setStandingConsent(connect(c.env), c.get("user"), c.req.valid("json").consent);
+  await setRecordingConsent(connect(c.env), c.get("user"), c.req.valid("json").consent);
   return c.body(null, 204);
 });
 

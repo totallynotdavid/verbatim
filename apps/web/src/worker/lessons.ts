@@ -33,10 +33,8 @@ async function pairOf(db: Db, user: User): Promise<{ tutor: User; student: User 
  */
 export async function startLesson(db: Db, user: User): Promise<{ id: string }> {
   const { tutor, student } = await pairOf(db, user);
-  if (!tutor.standingConsent || !student.standingConsent) {
-    throw new Refused(
-      "Both tutor and student must have standing consent to recording before a session can start",
-    );
+  if (tutor.recordingConsent !== "yes" || student.recordingConsent !== "yes") {
+    throw new Refused("Recording needs both of you to agree to it on the Verbatim site");
   }
   const started = {
     startedAt: Date.now(),

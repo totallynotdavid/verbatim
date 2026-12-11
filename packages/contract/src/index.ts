@@ -160,7 +160,15 @@ export type ExtensionStatus =
     }
   | { ok: false; error: string };
 
-export type Partner = { id: string; name: string; role: Role | null; standingConsent: boolean };
+/** A user's answer to recording the pair's lessons; null until they answer. Recording needs both to be "yes". */
+export type RecordingConsent = "yes" | "no";
+
+export type Partner = {
+  id: string;
+  name: string;
+  role: Role | null;
+  recordingConsent: RecordingConsent | null;
+};
 
 /** Who sent an invite, and the role accepting it gives the viewer. */
 export type InvitePreview = { inviter: { name: string; role: Role }; role: Role };
@@ -170,7 +178,7 @@ export type Me = {
   name: string;
   email: string;
   role: Role | null;
-  standingConsent: boolean;
+  recordingConsent: RecordingConsent | null;
   inviteCode: string | null;
   partner: Partner | null;
 };

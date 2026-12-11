@@ -94,8 +94,8 @@ export async function pair(): Promise<{ tutor: Client; student: Client }> {
   await student.call("/api/me/role", "POST", { role: "student" });
   const { code } = await tutor.call<{ code: string }>("/api/invite", "POST");
   await student.call("/api/invite/accept", "POST", { code });
-  await tutor.call("/api/me/consent", "POST", { consent: true });
-  await student.call("/api/me/consent", "POST", { consent: true });
+  await tutor.call("/api/me/consent", "POST", { consent: "yes" });
+  await student.call("/api/me/consent", "POST", { consent: "yes" });
   return { tutor, student };
 }
 

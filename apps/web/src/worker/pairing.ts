@@ -1,5 +1,5 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
-import type { InvitePreview, Me, Role } from "@verbatim/contract";
+import type { InvitePreview, Me, RecordingConsent, Role } from "@verbatim/contract";
 import { batch, isUniqueViolation, type Db } from "./db/client";
 import { users } from "./db/schema";
 import { conflict, Refused } from "./errors";
@@ -20,14 +20,14 @@ export async function viewer(db: Db, user: User): Promise<Me> {
     name: user.name,
     email: user.email,
     role: user.role,
-    standingConsent: user.standingConsent,
+    recordingConsent: user.recordingConsent,
     inviteCode: user.inviteCode,
     partner: partner
       ? {
           id: partner.id,
           name: partner.name,
           role: partner.role,
-          standingConsent: partner.standingConsent,
+          recordingConsent: partner.recordingConsent,
         }
       : null,
   };
@@ -69,8 +69,8 @@ export async function setRole(db: Db, user: User, role: Role): Promise<void> {
 }
 
 /** Consent for future recordings. Lessons keep the consent they started with. */
-export async function setStandingConsent(db: Db, user: User, consent: boolean): Promise<void> {
-  await db.update(users).set({ standingConsent: consent }).where(eq(users.id, user.id));
+export async function setRecordingConsent(db: Db, user: User, consent: RecordingConsent): Promise<void> {
+  await db.update(users).set({ recordingConsent: consent }).where(eq(users.id, user.id));
 }
 
 /**

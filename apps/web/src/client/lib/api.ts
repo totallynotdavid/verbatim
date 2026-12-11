@@ -10,6 +10,7 @@ import type {
   Me,
   ModelTake,
   Question,
+  RecordingConsent,
   Review,
   ReviewQueue,
   RetryView,
@@ -57,7 +58,7 @@ export type QuestionInput = { topic: Topic; difficulty: Difficulty; prompt: stri
 export const api = {
   me: () => request<Me>("/me"),
   setRole: (role: Role) => request<void>("/me/role", "POST", { role }),
-  setConsent: (consent: boolean) => request<void>("/me/consent", "POST", { consent }),
+  setConsent: (consent: RecordingConsent) => request<void>("/me/consent", "POST", { consent }),
   createInvite: () => request<{ code: string }>("/invite", "POST"),
   acceptInvite: (code: string) => request<void>("/invite/accept", "POST", { code }),
   previewInvite: (code: string) => request<InvitePreview>(`/invite/${encodeURIComponent(code)}`),

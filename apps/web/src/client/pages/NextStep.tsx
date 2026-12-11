@@ -21,7 +21,7 @@ export function NextStep({ me, hasPlan, hasRecording, planning, onPlan }: Props)
     </button>
   );
 
-  if (!me.standingConsent) {
+  if (me.recordingConsent === null) {
     return (
       <Panel title="Recording is off">
         <p className="muted">Verbatim records your lessons only after you and {partner} have both agreed.</p>
@@ -33,7 +33,32 @@ export function NextStep({ me, hasPlan, hasRecording, planning, onPlan }: Props)
       </Panel>
     );
   }
-  if (!me.partner?.standingConsent) {
+  if (me.recordingConsent === "no") {
+    return (
+      <Panel title="You said no to recording">
+        <p className="muted">
+          Verbatim records nothing while either of you says no. {partner} sees your answer.
+        </p>
+        <div>
+          <Link href={SETUP.recording} className="button">
+            Change your answer
+          </Link>
+        </div>
+      </Panel>
+    );
+  }
+  if (me.partner?.recordingConsent === "no") {
+    return (
+      <Panel title={`${partner} said no to recording`}>
+        <p className="muted">
+          Nothing is recorded until {partner} changes their answer in Settings.
+          {!hasPlan && " You can still plan your lessons."}
+        </p>
+        {!hasPlan && <div>{planButton}</div>}
+      </Panel>
+    );
+  }
+  if (me.partner?.recordingConsent !== "yes") {
     return (
       <Panel title={`Waiting for ${partner} to agree to recording`}>
         <p className="muted">

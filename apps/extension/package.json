@@ -7,6 +7,7 @@
     "dev": "wxt",
     "build": "wxt build",
     "zip": "wxt zip --mode store",
+    "zip:site": "wxt zip --mode site",
     "typecheck": "wxt prepare && tsc -p tsconfig.json",
     "test": "vitest run"
   },

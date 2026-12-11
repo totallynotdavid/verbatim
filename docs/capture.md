@@ -54,7 +54,7 @@ in the source tree.
 ## How it works
 
 - **Starting.** **Start lesson** calls `POST /api/lessons`, which refuses unless
-  both paired users have `standingConsent` set at that moment. See
+  both paired users have answered yes to recording at that moment. See
   [auth.md](auth.md#consent). When the pair has a planned lesson, the oldest one
   becomes the recording lesson and keeps its title and agenda; otherwise a new
   lesson starts ([lessons.md](lessons.md#planning-a-lesson)).
@@ -111,9 +111,23 @@ in the source tree.
 | `WXT_WEB_ORIGIN` | `https://verbatim.rising.sh` | Site the extension opens to connect, at build. |
 
 `externally_connectable` in `wxt.config.ts` lists
-`https://verbatim.rising.sh/*`, and in every build except the store package also
-`http://localhost/*`. A site on any other origin cannot hand over a token until
-it is added there.
+`https://verbatim.rising.sh/*`, and in every build except the store and site
+packages also `http://localhost/*`. A site on any other origin cannot hand over
+a token until it is added there.
+
+## Installing from the site
+
+Until the extension is on the Chrome Web Store, users load it unpacked. The
+`deploy` script in `apps/web` runs `bun run extension:zip`, which builds
+`bun run zip:site` in `apps/extension` and copies the zip into the site's assets
+as `/verbatim-extension.zip`. The site package keeps the manifest `key`, so it
+gets `EXTENSION_ID`, and lists only `https://verbatim.rising.sh/*`.
+
+`/setup/extension` and `/connect` show the steps when they find no extension
+([`InstallSteps.tsx`](../apps/web/src/client/pages/InstallSteps.tsx)): download
+the zip, unzip it, open `chrome://extensions`, turn on Developer mode, and load
+the folder with **Load unpacked**. The page then finds the extension when its
+tab regains focus.
 
 If Meet's Content-Security-Policy interferes with the WXT dev server's reload
 client, run `bun run build` in `apps/extension` and reload the extension in
@@ -122,8 +136,8 @@ client, run `bun run build` in `apps/extension` and reload the extension in
 ## Chrome Web Store
 
 `bun run zip` in `apps/extension` builds the store package
-`.output/verbatim-capture-<version>-chrome.zip`. CI builds the same file on
-every push and attaches it to the run as an artifact of that name. The store
+`.output/verbatim-capture-<version>-chrome-store.zip`. CI builds the same file
+on every push and attaches it to the run as an artifact of that name. The store
 package differs from `bun run build` in two ways:
 
 - Its manifest has no `key`. The store refuses a package that carries one and

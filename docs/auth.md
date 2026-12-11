@@ -67,8 +67,8 @@ task each, each at its own address so Back works
 | `/setup/code`       | The code, then pairs.                             |
 | `/setup/role`       | Tutor or student, for the user who invites.       |
 | `/setup/invite`     | The invite link and code; moves on once paired.   |
-| `/setup/recording`  | Standing consent, after pairing.                  |
-| `/setup/extension`  | Finds and connects the extension. Skippable.      |
+| `/setup/recording`  | Yes or no to recording, after pairing.            |
+| `/setup/extension`  | Install steps; connects the extension. Skippable. |
 | `/setup/microphone` | Asks the extension for the microphone. Skippable. |
 
 An address the user is already past resolves to the next page: a user with a
@@ -79,10 +79,16 @@ still missing before a first recorded lesson.
 
 ## Consent
 
+Each user answers once whether the pair's lessons may be recorded.
+`POST /api/me/consent` stores `"yes"` or `"no"` in `recording_consent`, which is
+null until the user answers. `GET /api/me` returns the user's answer and the
+partner's, so each sees whether the other said no or has not answered yet.
+
 `POST /api/lessons` ([`lessons.ts`](../apps/web/src/worker/lessons.ts)) reads
-both users' `standing_consent` at call time and refuses to create a lesson
-unless both are true. The lesson stores `consent_tutor` and `consent_student`,
-so a later change to the flag does not alter an existing lesson.
+both answers at call time and refuses to create a lesson unless both are
+`"yes"`. A "no" from either user stops recording for the pair until that user
+changes it in Settings. The lesson stores `consent_tutor` and `consent_student`,
+so a later answer does not alter an existing lesson.
 
 ## Who can read and write what
 

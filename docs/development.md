@@ -58,15 +58,17 @@ In `apps/web`:
 | `bun run db:migrate:local` | Applies migrations to the local D1.                                    |
 | `bun run types`            | Regenerates `worker-configuration.d.ts` from `wrangler.jsonc`.         |
 | `bun run typecheck`        | `bun run types`, then tsc for the Worker and for the site.             |
+| `bun run extension:zip`    | Builds the extension's site package and copies it into `dist/client`.  |
 
 In `apps/extension`:
 
-| Command             | Does                                                                          |
-| ------------------- | ----------------------------------------------------------------------------- |
-| `bun run dev`       | Runs the extension in a Chrome that WXT opens, rebuilding on change.          |
-| `bun run build`     | Builds the extension into `.output/chrome-mv3`.                               |
-| `bun run zip`       | Builds the Chrome Web Store package ([capture](capture.md#chrome-web-store)). |
-| `bun run typecheck` | Generates WXT's types, then runs tsc.                                         |
+| Command             | Does                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| `bun run dev`       | Runs the extension in a Chrome that WXT opens, rebuilding on change.                 |
+| `bun run build`     | Builds the extension into `.output/chrome-mv3`.                                      |
+| `bun run zip`       | Builds the Chrome Web Store package ([capture](capture.md#chrome-web-store)).        |
+| `bun run zip:site`  | Builds the package the site serves ([capture](capture.md#installing-from-the-site)). |
+| `bun run typecheck` | Generates WXT's types, then runs tsc.                                                |
 
 ## The extension against a local site
 
