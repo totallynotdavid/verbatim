@@ -37,7 +37,7 @@ The OAuth client and the secrets are set up in [deploy.md](deploy.md).
 | `POST /api/invite`        | none          | `{ code }`, the user's invite code.    |
 | `GET /api/invite/:code`   | none          | `{ inviter, role }`, before accepting. |
 | `POST /api/invite/accept` | `{ code }`    | Pairs the user with the code's owner.  |
-| `POST /api/me/consent`    | `{ consent }` | Sets the user's standing consent flag. |
+| `POST /api/me/consent`    | `{ consent }` | Sets the user's answer, `yes` or `no`. |
 
 [`pairing.ts`](../apps/web/src/worker/pairing.ts) holds the rules:
 
