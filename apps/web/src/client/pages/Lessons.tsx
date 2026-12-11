@@ -42,7 +42,7 @@ export function LessonsPage({ me }: { me: Me }) {
   return (
     <>
       <PageHeader title="Lessons">
-        {lessons.data && !empty && (
+        {lessons.data && !empty && me.partner && (
           <button type="button" className="button primary" disabled={planning} onClick={() => void plan()}>
             Plan next lesson
           </button>

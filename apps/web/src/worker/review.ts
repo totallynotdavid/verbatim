@@ -1,6 +1,6 @@
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import type { AnnotationView, Review, RunView, SegmentView, SuggestionView } from "@verbatim/contract";
-import { ownLesson } from "./access";
+import { isLive, ownLesson } from "./access";
 import { agendaOf } from "./agenda";
 import { modelTake } from "./annotations";
 import { lessonAudio } from "./cards";
@@ -13,6 +13,7 @@ import type { User } from "./users";
 export async function getReview(db: Db, user: User, lessonId: string): Promise<Review> {
   const lesson = await ownLesson(db, user, lessonId);
   const isTutor = lesson.tutorId === user.id;
+  const editable = isLive(lesson, user);
 
   const [people, lineRows, annotationRows, segmentRows] = await Promise.all([
     db
@@ -49,10 +50,11 @@ export async function getReview(db: Db, user: User, lessonId: string): Promise<R
       studentName: names.get(lesson.studentId) ?? null,
       viewerId: user.id,
       viewerRole: isTutor ? "tutor" : "student",
+      readOnly: !editable,
     },
     audio: lessonAudio(lesson),
     heardWordsUrl: await heardWordsUrl(db, lesson.id),
-    agenda: await agendaOf(db, user, lesson.id),
+    agenda: await agendaOf(db, user, lesson.id, editable),
     lines: lineRows.map((line) => ({
       id: line.id,
       speakerId: line.speakerId,
@@ -73,7 +75,7 @@ export async function getReview(db: Db, user: User, lessonId: string): Promise<R
       charEnd: annotation.charEnd,
       authorId: annotation.authorId,
       authorName,
-      isOwn: annotation.authorId === user.id,
+      isOwn: editable && annotation.authorId === user.id,
       source: annotation.source,
       createdAt: annotation.createdAt,
       model: modelTake(annotation),

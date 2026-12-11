@@ -34,6 +34,13 @@ export const users = sqliteTable(
     recordingConsent: text("recording_consent").$type<RecordingConsent>(),
     /** Cleared when someone redeems it. */
     inviteCode: text("invite_code").unique(),
+    /** The Google profile photo URL, refreshed at each sign-in. */
+    picture: text(),
+    /**
+     * Set when the person deleted their account. The row stays as a nameless
+     * stand-in so the lessons their partner keeps still name a tutor and a student.
+     */
+    deletedAt: integer("deleted_at"),
   },
   (table) => [check("email_lowercase", sql`${table.email} = lower(${table.email})`)],
 );

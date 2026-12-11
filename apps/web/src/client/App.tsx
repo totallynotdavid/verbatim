@@ -24,7 +24,7 @@ import { TrendsPage } from "./pages/Trends";
 import { Setup } from "./pages/setup/Setup";
 import { SETUP } from "./pages/setup/shared";
 import { ReviewPage } from "./review/ReviewPage";
-import { Link, Pending } from "./ui";
+import { Avatar, Link, Pending } from "./ui";
 
 /** A signed-out visitor loads as `{ me: null }`, so it differs from a load still in flight. */
 async function loadViewer(): Promise<{ me: Me | null }> {
@@ -59,7 +59,8 @@ export function App() {
   const { me } = viewer.data;
   const invite = pendingInvite();
   if (!me) return <SignIn invited={invite !== null} />;
-  if (me.partner === null || path.startsWith(SETUP.start)) {
+  // Someone between partners keeps the shell for their past lessons and finds a new partner from it.
+  if ((me.partner === null && !me.hasLessons) || path.startsWith(SETUP.start)) {
     return <Setup me={me} path={path} invite={invite} onChange={reload} />;
   }
   return <Shell me={me} reloadMe={reload} />;
@@ -73,20 +74,16 @@ const NAV: { href: string; label: string; icon: LucideIcon; tone: Tone }[] = [
   { href: "/settings", label: "Settings", icon: Settings, tone: "neutral" },
 ];
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase())
-    .join("");
+function pairLine(me: Me): string {
+  if (!me.partner) return "No partner";
+  return `${me.role === "tutor" ? "Tutoring" : "Learning with"} ${me.partner.name}`;
+}
 
 function Shell({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void> }) {
   const path = new URL(useLocation(), location.origin).pathname;
   const lessonId = /^\/lessons\/([^/]+)$/.exec(path)?.[1];
   const section = lessonId ? "/" : path;
-  const partner = me.partner?.name ?? "";
-  // A paired user has nothing to accept, so a pending invite link resolves to home.
+  // Someone in the shell has nothing to accept, so a pending invite link resolves to home.
   useEffect(clearInvite, []);
 
   return (
@@ -107,15 +104,13 @@ function Shell({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void> }) {
           ))}
         </nav>
         <div className="sidebar-foot">
-          <p className="pair" title={partner}>
-            <span className="avatar" aria-hidden="true">
-              {initials(partner)}
-            </span>
+          <Link href="/settings" className="pair">
+            <Avatar name={me.name} picture={me.picture} />
             <span className="pair-text">
-              <span className="pair-role">{me.role === "tutor" ? "Tutoring" : "Learning with"}</span>
-              {partner}
+              {me.name}
+              <span className="pair-role">{pairLine(me)}</span>
             </span>
-          </p>
+          </Link>
         </div>
       </aside>
       <main className="page">

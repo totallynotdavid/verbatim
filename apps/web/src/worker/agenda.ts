@@ -5,7 +5,7 @@ import {
   type AgendaItemView,
   type AgendaKind,
 } from "@verbatim/contract";
-import { ownLesson } from "./access";
+import { liveLesson } from "./access";
 import type { Db } from "./db/client";
 import { agendaItems, users } from "./db/schema";
 import { forbidden, notFound, Refused } from "./errors";
@@ -38,8 +38,13 @@ function normalizeItem(kind: AgendaKind, text: string, body: string | null | und
   return { text: title, body: passage };
 }
 
-/** The lesson's agenda in the order it was written. */
-export async function agendaOf(db: Db, user: User, lessonId: string): Promise<AgendaItemView[]> {
+/** The lesson's agenda in the order it was written. `editable` is false on a past partnership's lesson. */
+export async function agendaOf(
+  db: Db,
+  user: User,
+  lessonId: string,
+  editable: boolean,
+): Promise<AgendaItemView[]> {
   const rows = await db
     .select({ item: agendaItems, authorName: users.name })
     .from(agendaItems)
@@ -57,7 +62,7 @@ export async function agendaOf(db: Db, user: User, lessonId: string): Promise<Ag
     body: item.body,
     authorId: item.authorId,
     authorName,
-    isOwn: item.authorId === user.id,
+    isOwn: editable && item.authorId === user.id,
     createdAt: item.createdAt,
     takes: takes.get(item.id) ?? [],
   }));
@@ -70,7 +75,7 @@ export async function addAgendaItem(
   lessonId: string,
   input: AgendaInput,
 ): Promise<{ id: string }> {
-  const lesson = await ownLesson(db, user, lessonId);
+  const lesson = await liveLesson(db, user, lessonId);
   const fields = normalizeItem(input.kind, input.text, input.body);
   const count = await db.$count(agendaItems, eq(agendaItems.lessonId, lesson.id));
   if (count >= MAX_AGENDA_ITEMS) {
@@ -92,7 +97,7 @@ export async function addAgendaItem(
 async function authoredItem(db: Db, user: User, itemId: string) {
   const item = await db.select().from(agendaItems).where(eq(agendaItems.id, itemId)).get();
   if (!item) throw notFound("Agenda item not found");
-  await ownLesson(db, user, item.lessonId);
+  await liveLesson(db, user, item.lessonId);
   if (item.authorId !== user.id) throw forbidden("That agenda item was written by someone else");
   return item;
 }

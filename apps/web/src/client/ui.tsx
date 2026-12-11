@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { followLink } from "./lib/location";
 import type { Tone } from "./lib/labels";
 import { splitByRanges } from "./lib/textRange";
@@ -20,6 +20,44 @@ export function Badge({ tone, title, children }: { tone: Tone; title?: string; c
   return (
     <span className="badge" data-tone={tone} title={title}>
       {children}
+    </span>
+  );
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join("");
+
+/** The Google photo, or the person's initials without one or when it fails to load. */
+export function Avatar({
+  name,
+  picture,
+  large = false,
+}: {
+  name: string;
+  picture: string | null;
+  large?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const className = large ? "avatar large" : "avatar";
+  if (picture && !failed) {
+    return (
+      <img
+        className={className}
+        src={picture}
+        alt=""
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <span className={className} aria-hidden="true">
+      {initials(name)}
     </span>
   );
 }

@@ -37,7 +37,8 @@ export function PrivacyPage() {
               <code>profile</code>.
             </li>
             <li>
-              It keeps your email address and the name on your Google account. It keeps no Google token.
+              It keeps your email address, the name on your Google account and the address of your Google
+              photo. You can change the name in Settings. It keeps no Google token.
             </li>
             <li>A signed cookie keeps you signed in for 30 days, or until you sign out.</li>
             <li>
@@ -116,7 +117,22 @@ export function PrivacyPage() {
               Deleting a note, a practice take or a question removes it at once, with its recordings. A lesson
               recording that is replaced is deleted, with the words heard in it.
             </li>
-            <li>Write to {mail} to delete your account. We delete it with your lessons and recordings.</li>
+            <li>
+              Settings downloads everything you wrote and studied as one file: your lessons with their
+              transcripts, notes and plans, your cards and your practice scores. Recordings are not in the
+              file.
+            </li>
+            <li>
+              Leaving your partner keeps your past lessons for both of you to read. Nobody can change them
+              after that. Lessons you planned and did not hold are deleted, with their practice takes.
+            </li>
+            <li>
+              Deleting your account in Settings happens at once. It removes your name, email address, Google
+              photo, cards, practice takes and retries. A lesson you shared stays with your partner, with its
+              transcript, notes and recording, and shows you as “Former tutor” or “Former student”. When both
+              people of a lesson have deleted their accounts, the lesson is deleted.
+            </li>
+            <li>Write to {mail} with any other request about your data.</li>
           </ul>
         </article>
       </main>

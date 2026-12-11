@@ -5,7 +5,7 @@ import {
   type LessonStatus,
   type LessonSummary,
 } from "@verbatim/contract";
-import { ownLesson, type Lesson } from "./access";
+import { liveLesson, ownLesson, type Lesson } from "./access";
 import { agendaOrder } from "./agenda";
 import { batch, type Db } from "./db/client";
 import { agendaItems, annotations, lessons, lines, users } from "./db/schema";
@@ -98,7 +98,7 @@ export async function renameLesson(
   lessonId: string,
   title: string | null,
 ): Promise<void> {
-  const lesson = await ownLesson(db, user, lessonId);
+  const lesson = await liveLesson(db, user, lessonId);
   await db
     .update(lessons)
     .set({ title: normalizeTitle(title) })
@@ -115,7 +115,7 @@ export async function removePlannedLesson(
   user: User,
   lessonId: string,
 ): Promise<void> {
-  const lesson = await ownLesson(db, user, lessonId);
+  const lesson = await liveLesson(db, user, lessonId);
   if (lesson.status !== "planned") throw conflict("Only a planned lesson can be deleted");
   const keys = await practiceAudioKeys(
     db,

@@ -57,6 +57,13 @@
       "when": 1797025616772,
       "tag": "0007_drop_standing_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797028089500,
+      "tag": "0008_account_controls",
+      "breakpoints": true
     }
   ]
 }

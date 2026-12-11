@@ -1,3 +1,4 @@
+import { MAX_NAME_LENGTH } from "@verbatim/contract";
 import { randomToken, sha256 } from "./crypto";
 
 const AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -27,8 +28,8 @@ export async function authorizeUrl(clientId: string, origin: string, handshake: 
   return url.toString();
 }
 
-/** The verified email, and the display name Google holds for it, or the part before the @. */
-export type GoogleIdentity = { email: string; name: string };
+/** The verified email, the display name Google holds for it (or the part before the @), and the profile photo. */
+export type GoogleIdentity = { email: string; name: string; picture: string | null };
 
 const claimsOf = (idToken: string): Record<string, unknown> | undefined => {
   try {
@@ -77,6 +78,16 @@ export async function identify(
     typeof email === "string";
   if (!valid) return undefined;
   const address = email.trim().toLowerCase();
-  const display = typeof name === "string" ? name.trim().slice(0, 80) : "";
-  return { email: address, name: display || address.split("@")[0]! };
+  const display = typeof name === "string" ? name.trim().slice(0, MAX_NAME_LENGTH) : "";
+  return { email: address, name: display || address.split("@")[0]!, picture: photoUrl(claims.picture) };
+}
+
+/** Only an https URL reaches an <img>, so a claim can never become a script or data URL. */
+function photoUrl(claim: unknown): string | null {
+  if (typeof claim !== "string" || claim.length > 2048) return null;
+  try {
+    return new URL(claim).protocol === "https:" ? claim : null;
+  } catch {
+    return null;
+  }
 }

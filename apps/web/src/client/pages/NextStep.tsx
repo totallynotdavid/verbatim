@@ -21,6 +21,20 @@ export function NextStep({ me, hasPlan, hasRecording, planning, onPlan }: Props)
     </button>
   );
 
+  if (!me.partner) {
+    return (
+      <Panel title="You have no partner">
+        <p className="muted">
+          Your past lessons stay below to read. Pair with someone to plan and record new ones.
+        </p>
+        <div>
+          <Link href={SETUP.start} className="button primary">
+            Find a partner
+          </Link>
+        </div>
+      </Panel>
+    );
+  }
   if (me.recordingConsent === null) {
     return (
       <Panel title="Recording is off">

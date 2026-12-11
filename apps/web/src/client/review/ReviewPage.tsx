@@ -131,7 +131,9 @@ function initialLine(review: Review): number {
 
 function LessonReview({ review, reload }: { review: Review; reload: () => Promise<void> }) {
   const { lesson, lines } = review;
+  const editable = !lesson.readOnly;
   const isTutor = lesson.viewerRole === "tutor";
+  const canTag = isTutor && editable;
   const player = useClipPlayer(review.audio);
   const [current, setCurrent] = useState(() => initialLine(review));
   const [composer, setComposer] = useState<Composer | null>(null);
@@ -149,7 +151,7 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
   const readings = review.agenda.filter((item) => item.kind === "reading").length;
   if (readings > 0) tabs.push({ id: "reading", label: `Reading ${readings}` });
   tabs.push({ id: "interview", label: `Interview ${review.segments.length}` });
-  if (review.analysis)
+  if (review.analysis && editable)
     tabs.push({ id: "suggestions", label: `Suggestions ${review.analysis.suggestions.length}` });
 
   const play = (index: number) => {
@@ -167,7 +169,7 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
 
   const compose = (next: Composer) => {
     jump(next.lineId);
-    setComposer(next);
+    if (editable) setComposer(next);
   };
 
   const tagSpan = (next: Span) => {
@@ -194,7 +196,7 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
       return true;
     }
     const line = lines[current];
-    if (key === "n" && line) {
+    if (key === "n" && line && editable) {
       setComposer({ lineId: line.id, range: null });
       return true;
     }
@@ -209,11 +211,19 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
           {length && ` · ${length}`}
         </span>
         <Badge tone={status.tone}>{status.label}</Badge>
-        <button type="button" className="button quiet small" onClick={() => setRenaming((on) => !on)}>
-          {renaming ? "Done" : "Rename"}
-        </button>
+        {editable && (
+          <button type="button" className="button quiet small" onClick={() => setRenaming((on) => !on)}>
+            {renaming ? "Done" : "Rename"}
+          </button>
+        )}
       </PageHeader>
       {renaming && <TitleEditor review={review} reload={reload} />}
+      {lesson.readOnly && (
+        <p className="notice">
+          This lesson is from a past partnership. You can read and replay it, and keep studying its cards, but
+          nobody can change its notes or plan.
+        </p>
+      )}
       {lesson.status === "recording" && (
         <p className="notice">The lesson is still being captured. New lines appear as they arrive.</p>
       )}
@@ -224,9 +234,14 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
       <div className="review">
         <section className="transcript-pane stack-sm" aria-label="Transcript">
           <p className="muted keys">
-            <kbd>j</kbd> <kbd>k</kbd> move · <kbd>space</kbd> play the line · <kbd>p</kbd> play on ·{" "}
-            <kbd>n</kbd> note the line · select words to note them
-            {isTutor && ", or select across lines to tag an answer"}
+            <kbd>j</kbd> <kbd>k</kbd> move · <kbd>space</kbd> play the line · <kbd>p</kbd> play on
+            {editable && (
+              <>
+                {" "}
+                · <kbd>n</kbd> note the line · select words to note them
+                {canTag && ", or select across lines to tag an answer"}
+              </>
+            )}
           </p>
           {review.audio === null && (
             <p className="muted">This lesson has no recording, so lines do not play.</p>
@@ -244,7 +259,7 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
             review={review}
             player={player}
             current={current}
-            isTutor={isTutor}
+            isTutor={canTag}
             composer={composer}
             onPlay={play}
             onCompose={setComposer}
@@ -275,7 +290,7 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
           {tab === "interview" && (
             <InterviewPanel
               review={review}
-              isTutor={isTutor}
+              isTutor={canTag}
               span={span}
               onSpanDone={() => setSpan(null)}
               onJump={jump}

@@ -50,13 +50,23 @@ import {
 } from "../lessons";
 import { addAgendaItem, removeAgendaItem, updateAgendaItem } from "../agenda";
 import { searchLessons } from "../search";
-import { acceptInvite, createInvite, previewInvite, setRecordingConsent, setRole, viewer } from "../pairing";
+import { confirmDeletion, deleteAccount, exportAccount } from "../account";
+import {
+  acceptInvite,
+  createInvite,
+  leavePartner,
+  previewInvite,
+  setRecordingConsent,
+  setRole,
+  viewer,
+} from "../pairing";
 import { checkPractice, MAX_PRACTICE_BYTES, removePractice, savePractice, servePractice } from "../practice";
 import { checkRetry, MAX_RETRY_BYTES, removeRetry, saveRetry, serveRetry } from "../retries";
 import { getReview } from "../review";
 import type { Grade } from "../scheduling";
 import { cancelRun, confirmSuggestion, dismissSuggestion, serveRunWords, startRun } from "../scoring";
-import { requireSession, requireUser, type AppEnv } from "../session";
+import { endSession, requireSession, requireUser, type AppEnv } from "../session";
+import { renameUser } from "../users";
 import { declaredSize } from "../storage";
 import { getTrends } from "../trends";
 
@@ -76,6 +86,8 @@ const rubricEntry = z.object({
 
 const schemas = {
   role: z.object({ role: z.enum(ROLES) }),
+  profile: z.object({ name: z.string() }),
+  deletion: z.object({ confirm: z.string() }),
   consent: z.object({ consent: z.enum(["yes", "no"]) }),
   invite: z.object({ code: z.string().min(1).max(32) }),
   token: z.object({ name: z.string().trim().min(1).max(80) }),
@@ -159,11 +171,38 @@ api.delete("/tokens/:id", requireSession, async (c) => {
   return revoked ? c.body(null, 204) : c.json({ error: "not found" }, 404);
 });
 
+// Leaving, exporting and deleting need the cookie too: an extension token is not the person.
+api.post("/me/partner/leave", requireSession, async (c) => {
+  await leavePartner(connect(c.env), c.env.AUDIO, c.get("user"));
+  return c.body(null, 204);
+});
+
+api.get("/me/export", requireSession, async (c) => {
+  const data = await exportAccount(connect(c.env), c.get("user"));
+  const day = new Date(data.exportedAt).toISOString().slice(0, 10);
+  c.header("Content-Disposition", `attachment; filename="verbatim-${day}.json"`);
+  c.header("Cache-Control", "no-store");
+  return c.json(data);
+});
+
+api.delete("/me", requireSession, body(schemas.deletion), async (c) => {
+  const user = c.get("user");
+  confirmDeletion(user, c.req.valid("json").confirm);
+  await deleteAccount(connect(c.env), c.env.AUDIO, user);
+  endSession(c);
+  return c.body(null, 204);
+});
+
 api.use(requireUser);
 
 // --- Account and pairing ---------------------------------------------------
 
 api.get("/me", async (c) => c.json(await viewer(connect(c.env), c.get("user"))));
+
+api.patch("/me", body(schemas.profile), async (c) => {
+  await renameUser(connect(c.env), c.get("user"), c.req.valid("json").name);
+  return c.body(null, 204);
+});
 
 api.post("/me/role", body(schemas.role), async (c) => {
   await setRole(connect(c.env), c.get("user"), c.req.valid("json").role);

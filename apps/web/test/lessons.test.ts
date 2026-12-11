@@ -22,7 +22,13 @@ describe("pairing", () => {
     await student.call("/api/invite/accept", "POST", { code });
 
     const me = await student.call<Me>("/api/me");
-    expect(me.partner).toEqual({ id: tutor.id, name: "Tina Tutor", role: "tutor", recordingConsent: null });
+    expect(me.partner).toEqual({
+      id: tutor.id,
+      name: "Tina Tutor",
+      role: "tutor",
+      picture: null,
+      recordingConsent: null,
+    });
     expect(await student.status("/api/invite", "POST")).toBe(409);
 
     // A lesson waits for both people to answer yes, and each sees the other's answer.

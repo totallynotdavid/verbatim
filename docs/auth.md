@@ -15,8 +15,10 @@ Google is the only provider
 OAuth state and PKCE verifier in a 10-minute `verbatim_google` cookie and
 redirects to Google. The callback checks the state, exchanges the code, and
 accepts the ID token only when its audience, issuer and expiry are valid and the
-email is verified. The first sign-in creates the user; the email is stored
-lowercased. A failed sign-in lands on `/?login=failed`.
+email is verified. The first sign-in creates the user with the Google name; the
+email is stored lowercased. Every sign-in stores the Google photo's address
+(https only), and none overwrites the name, which the user can change. A failed
+sign-in lands on `/?login=failed`.
 
 The session is the `verbatim_session` cookie: `httpOnly`, `Secure`,
 `SameSite=Lax`, 30 days. Its value is the user id, a session version and the
@@ -55,10 +57,47 @@ The site shares an invite as `/join/CODE`. The client keeps the code in
 offers to accept it on the next screen
 ([`invite.ts`](../apps/web/src/client/lib/invite.ts)).
 
+## Profile, partner and account
+
+| Route                        | Body          | Result                                         |
+| ---------------------------- | ------------- | ---------------------------------------------- |
+| `PATCH /api/me`              | `{ name }`    | 204. Renames the user.                         |
+| `POST /api/me/partner/leave` | none          | 204. Ends the pairing for both people.         |
+| `GET /api/me/export`         | none          | The user's data as a JSON attachment.          |
+| `DELETE /api/me`             | `{ confirm }` | 204. Deletes the account and ends the session. |
+
+A name is trimmed, cannot be empty and holds at most 80 characters
+([`users.ts`](../apps/web/src/worker/users.ts)). Captions are matched to people
+by name, so the name should be the one Google Meet shows.
+
+Leaving ([`pairing.ts`](../apps/web/src/worker/pairing.ts)) clears `partner_id`
+and `recording_consent` on both users and keeps both roles. The pair's planned
+lessons are deleted with their practice takes. Recorded lessons stay readable to
+both and become read-only (see `liveLesson` below). Either person can pair again
+through a new invite.
+
+The export ([`account.ts`](../apps/web/src/worker/account.ts)) holds the
+account, every lesson the user is a member of with its agenda, lines and notes,
+the user's cards, and the user's practice and retry takes with their scores. It
+holds no audio.
+
+Deleting needs `confirm` equal to the user's email, ignoring case and
+surrounding spaces; anything else gets 400. Deletion leaves the partner first,
+then deletes the user's cards, retries, practice takes, model recordings and API
+tokens, with their R2 objects. The `users` row stays as a stand-in: its name
+becomes "Former tutor" or "Former student", its email
+`deleted-<id>@deleted.invalid`, its photo and invite code are cleared,
+`deleted_at` is set and the session version is bumped. Lessons stay with the
+partner and show the stand-in name. A lesson whose other member was already
+deleted is deleted whole, with its recordings. The same Google account can sign
+up again as a new user.
+
+Leaving, exporting and deleting need the cookie, like managing tokens.
+
 ## Setup pages
 
-A signed-in user without a partner sees only the setup pages, one question or
-task each, each at its own address so Back works
+A signed-in user without a partner and without lessons sees only the setup
+pages, one question or task each, each at its own address so Back works
 ([`setup/`](../apps/web/src/client/pages/setup)):
 
 | Page                | Asks or does                                      |
@@ -75,7 +114,8 @@ An address the user is already past resolves to the next page: a user with a
 role asking for `/setup` lands on `/setup/invite`, and a paired user asking for
 a pairing page lands on `/setup/recording`. A pending `/join/CODE` shows the
 accept page instead of these. After setup, the home page shows the one step
-still missing before a first recorded lesson.
+still missing before a first recorded lesson. A user who left a partner keeps
+the home page and its past lessons; it offers `/setup` to find a new one.
 
 ## Consent
 
@@ -99,9 +139,16 @@ Every route that touches a lesson checks the user against it with a helper from
 | -------------- | --------------------------------------------------------- | --------------------------- |
 | `isMember`     | The user is the lesson's `tutorId` or `studentId`.        | none                        |
 | `ownLesson`    | The lesson exists and the user is a member.               | 404 unknown, 403 not member |
-| `tutorLesson`  | `ownLesson`, and the user is the lesson's tutor.          | 403                         |
+| `liveLesson`   | `ownLesson`, and the other member is the user's partner.  | 403                         |
+| `tutorLesson`  | `liveLesson`, and the user is the lesson's tutor.         | 403                         |
 | `requireTutor` | The user's role is `tutor`, for content outside a lesson. | 403                         |
 | `ownCard`      | The review card exists and its lesson passes `ownLesson`. | 404 unknown card            |
+
+A lesson from a past partnership is read-only: titles, agendas, notes, interview
+segments and analysis go through `liveLesson` or `tutorLesson`. The student's
+own study still goes through `ownLesson`: grading cards, retries and practice
+takes. Capture does too, so a pairing that ends during a call keeps its
+recording.
 
 Both members can read everything in a lesson. Both can write notes, and a note
 can be edited or deleted only by its author. Only the lesson's tutor can tag

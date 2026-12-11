@@ -18,7 +18,9 @@ export function AgendaPanel(props: { review: Review; reload: () => Promise<void>
   const { review } = props;
   return (
     <div className="stack">
-      {review.agenda.length === 0 ? (
+      {review.agenda.length === 0 && review.lesson.readOnly ? (
+        <Empty title="Nothing planned" />
+      ) : review.agenda.length === 0 ? (
         <Empty title="Nothing planned">
           <p className="muted">
             Add a topic to talk about, or a reading the student reads aloud. The student can practise each one
@@ -32,7 +34,7 @@ export function AgendaPanel(props: { review: Review; reload: () => Promise<void>
           ))}
         </ul>
       )}
-      <AgendaForm lessonId={review.lesson.id} reload={props.reload} />
+      {!review.lesson.readOnly && <AgendaForm lessonId={review.lesson.id} reload={props.reload} />}
     </div>
   );
 }

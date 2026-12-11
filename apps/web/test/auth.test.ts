@@ -109,6 +109,11 @@ describe("API tokens", () => {
     expect(
       (await send("/api/tokens", { method: "POST", bearer: issued.token, json: { name: "x" } })).status,
     ).toBe(401);
+    expect((await send("/api/me/export", { bearer: issued.token })).status).toBe(401);
+    expect((await send("/api/me/partner/leave", { method: "POST", bearer: issued.token })).status).toBe(401);
+    expect(
+      (await send("/api/me", { method: "DELETE", bearer: issued.token, json: { confirm: "x" } })).status,
+    ).toBe(401);
 
     const listed = await ana.call<{ id: string; lastUsedAt: number | null }[]>("/api/tokens");
     expect(listed).toEqual([expect.objectContaining({ id: issued.id, lastUsedAt: Date.now() })]);

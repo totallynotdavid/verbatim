@@ -166,6 +166,8 @@ export type RecordingConsent = "yes" | "no";
 export type Partner = {
   id: string;
   name: string;
+  /** The Google profile photo URL, or null to show initials. */
+  picture: string | null;
   role: Role | null;
   recordingConsent: RecordingConsent | null;
 };
@@ -181,6 +183,38 @@ export type Me = {
   recordingConsent: RecordingConsent | null;
   inviteCode: string | null;
   partner: Partner | null;
+  picture: string | null;
+  /** Lessons from a past partnership stay readable after the pair splits. */
+  hasLessons: boolean;
+};
+
+export const MAX_NAME_LENGTH = 80;
+
+/** Everything the account holds, as the export download returns it. Recordings stay on the site. */
+export type AccountExport = {
+  exportedAt: number;
+  account: { name: string; email: string; role: Role | null };
+  lessons: {
+    id: string;
+    title: string | null;
+    startedAt: number;
+    endedAt: number | null;
+    status: LessonStatus;
+    tutorName: string;
+    studentName: string;
+    agenda: { kind: AgendaKind; text: string; body: string | null }[];
+    lines: { speaker: string | null; text: string; startMs: number; endMs: number }[];
+    notes: {
+      lineOrder: number;
+      type: AnnotationType;
+      note: string;
+      correction: string | null;
+      author: string;
+      createdAt: number;
+    }[];
+  }[];
+  cards: { lessonId: string; note: string; dueAt: number; repetitions: number; lastGrade: number | null }[];
+  takes: { kind: "practice" | "retry"; durationMs: number; score: number | null; createdAt: number }[];
 };
 
 export type LessonSummary = {
@@ -228,6 +262,7 @@ export type AnnotationView = {
   charEnd: number | null;
   authorId: string;
   authorName: string | null;
+  /** The viewer wrote it and can still change it: false on a read-only lesson. */
   isOwn: boolean;
   source: AnnotationSource;
   createdAt: number;
@@ -285,6 +320,7 @@ export type AgendaItemView = {
   body: string | null;
   authorId: string;
   authorName: string | null;
+  /** The viewer wrote it and can still change it: false on a read-only lesson. */
   isOwn: boolean;
   createdAt: number;
   takes: PracticeTakeView[];
@@ -316,6 +352,8 @@ export type Review = {
     studentName: string | null;
     viewerId: string;
     viewerRole: Role;
+    /** From a past partnership: readable, and only the student's own study (grades, retries, takes) can change. */
+    readOnly: boolean;
   };
   audio: AudioRef | null;
   /** JSON HeardWord[] of the latest complete analysis; null when none. */

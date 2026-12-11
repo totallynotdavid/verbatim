@@ -57,6 +57,11 @@ export type QuestionInput = { topic: Topic; difficulty: Difficulty; prompt: stri
 
 export const api = {
   me: () => request<Me>("/me"),
+  rename: (name: string) => request<void>("/me", "PATCH", { name }),
+  leavePartner: () => request<void>("/me/partner/leave", "POST"),
+  /** A plain link downloads it: the response is a JSON attachment. */
+  exportUrl: "/api/me/export",
+  deleteAccount: (confirm: string) => request<void>("/me", "DELETE", { confirm }),
   setRole: (role: Role) => request<void>("/me/role", "POST", { role }),
   setConsent: (consent: RecordingConsent) => request<void>("/me/consent", "POST", { consent }),
   createInvite: () => request<{ code: string }>("/invite", "POST"),

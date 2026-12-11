@@ -1,8 +1,9 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { InvitePreview, Me, RecordingConsent, Role } from "@verbatim/contract";
 import { batch, isUniqueViolation, type Db } from "./db/client";
-import { users } from "./db/schema";
+import { agendaItems, lessons, users } from "./db/schema";
 import { conflict, Refused } from "./errors";
+import { practiceAudioKeys } from "./practice";
 import { findUser, type User } from "./users";
 
 /** No 0/O or 1/I, so a code read aloud is typed right. */
@@ -14,23 +15,70 @@ function inviteCode(): string {
 }
 
 export async function viewer(db: Db, user: User): Promise<Me> {
-  const partner = user.partnerId ? await findUser(db, user.partnerId) : undefined;
+  const [partner, lessonCount] = await Promise.all([
+    user.partnerId ? findUser(db, user.partnerId) : undefined,
+    db.$count(lessons, or(eq(lessons.tutorId, user.id), eq(lessons.studentId, user.id))),
+  ]);
   return {
     id: user.id,
     name: user.name,
     email: user.email,
+    picture: user.picture,
     role: user.role,
     recordingConsent: user.recordingConsent,
     inviteCode: user.inviteCode,
+    hasLessons: lessonCount > 0,
     partner: partner
       ? {
           id: partner.id,
           name: partner.name,
+          picture: partner.picture,
           role: partner.role,
           recordingConsent: partner.recordingConsent,
         }
       : null,
   };
+}
+
+/**
+ * Ends the pairing for both people. Recorded lessons stay readable for both
+ * and frozen (see `liveLesson`); plans that never happened go, with their
+ * practice takes. Consent belonged to the pairing, so both answer again for
+ * the next partner. Roles stay.
+ */
+export async function leavePartner(db: Db, bucket: R2Bucket, user: User): Promise<void> {
+  if (!user.partnerId) throw new Refused("You have no partner to leave");
+  const partnerId = user.partnerId;
+  const pairPlans = db
+    .select({ id: lessons.id })
+    .from(lessons)
+    .where(
+      and(
+        eq(lessons.status, "planned"),
+        or(
+          and(eq(lessons.tutorId, user.id), eq(lessons.studentId, partnerId)),
+          and(eq(lessons.tutorId, partnerId), eq(lessons.studentId, user.id)),
+        ),
+      ),
+    );
+  const keys = await practiceAudioKeys(
+    db,
+    db.select({ id: agendaItems.id }).from(agendaItems).where(inArray(agendaItems.lessonId, pairPlans)),
+  );
+  const unpaired = { partnerId: null, recordingConsent: null };
+  // Guarded by the pointer each side holds, so a racing leave unpairs once and touches no new pair.
+  await batch(db, [
+    db
+      .update(users)
+      .set(unpaired)
+      .where(and(eq(users.id, user.id), eq(users.partnerId, partnerId))),
+    db
+      .update(users)
+      .set(unpaired)
+      .where(and(eq(users.id, partnerId), eq(users.partnerId, user.id))),
+    db.delete(lessons).where(inArray(lessons.id, pairPlans)),
+  ]);
+  if (keys.length > 0) await bucket.delete(keys);
 }
 
 const otherRole = (role: Role): Role => (role === "tutor" ? "student" : "tutor");

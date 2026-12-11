@@ -57,7 +57,7 @@ export function Transcript(props: {
 
   const select = () => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || review.lesson.readOnly) return;
     const ids = selectedLineIds(container);
     const first = ids[0];
     const last = ids.at(-1);
@@ -130,13 +130,15 @@ export function Transcript(props: {
                     {NOTE_TYPES[note.type].label}
                   </Badge>
                 ))}
-                <button
-                  type="button"
-                  className="button quiet small"
-                  onClick={() => props.onCompose({ lineId: line.id, range: null })}
-                >
-                  Note
-                </button>
+                {!review.lesson.readOnly && (
+                  <button
+                    type="button"
+                    className="button quiet small"
+                    onClick={() => props.onCompose({ lineId: line.id, range: null })}
+                  >
+                    Note
+                  </button>
+                )}
               </span>
             </div>
             {props.composer?.lineId === line.id && (

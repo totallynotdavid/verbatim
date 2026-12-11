@@ -6,7 +6,7 @@ import {
   type AnnotationType,
   type ModelTake,
 } from "@verbatim/contract";
-import { ownLesson, type Lesson } from "./access";
+import { liveLesson, ownLesson, type Lesson } from "./access";
 import { batch, type Db } from "./db/client";
 import { annotations, cards, lines, retries } from "./db/schema";
 import { forbidden, notFound, Refused } from "./errors";
@@ -121,7 +121,7 @@ export async function createAnnotation(
   lessonId: string,
   input: AnnotationInput,
 ): Promise<{ id: string }> {
-  const lesson = await ownLesson(db, user, lessonId);
+  const lesson = await liveLesson(db, user, lessonId);
   const line = await lessonLine(db, lesson, input.lineId);
   const { id, statements } = insertAnnotation(
     db,
@@ -145,7 +145,7 @@ export async function createAnnotation(
 async function authoredAnnotation(db: Db, user: User, annotationId: string) {
   const annotation = await db.select().from(annotations).where(eq(annotations.id, annotationId)).get();
   if (!annotation) throw notFound("Annotation not found");
-  await ownLesson(db, user, annotation.lessonId);
+  await liveLesson(db, user, annotation.lessonId);
   if (annotation.authorId !== user.id) throw forbidden("That note was written by someone else");
   return annotation;
 }
