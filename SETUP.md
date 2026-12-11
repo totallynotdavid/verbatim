@@ -157,9 +157,10 @@ Convex production deployment `adorable-dragon-564`.
 - The Google OAuth client lists the production redirect URI,
   `https://adorable-dragon-564.convex.site/api/auth/callback/google`, beside the
   dev one.
-- The OAuth consent screen is in **Testing**, so only accounts listed as test
-  users under **Google Auth Platform → Audience** can sign in. Publishing needs
-  a home page and a privacy policy on an authorized domain.
+- The OAuth consent screen is in **Testing**. Besides the Google Cloud project's
+  own accounts, only accounts listed as test users under **Google Auth Platform
+  → Audience** can sign in. Publishing needs a home page and a privacy policy on
+  an authorized domain.
 - To build the extension for production, from `apps/extension`:
 
   ```sh
