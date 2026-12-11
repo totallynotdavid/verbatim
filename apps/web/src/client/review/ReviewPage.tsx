@@ -1,12 +1,14 @@
 import { useState } from "react";
-import type { Review } from "@verbatim/contract";
-import { api } from "../lib/api";
+import { MAX_TITLE_LENGTH, type Review } from "@verbatim/contract";
+import { api, errorMessage } from "../lib/api";
 import { formatDateTime, formatLength } from "../lib/format";
 import { LESSON_STATUS, isRunActive } from "../lib/labels";
+import { go } from "../lib/location";
 import { useClipPlayer } from "../lib/useClipPlayer";
 import { useKeys } from "../lib/useKeys";
 import { usePoll, useResource } from "../lib/useResource";
 import { Badge, ErrorText, PageHeader, Pending } from "../ui";
+import { AgendaPanel } from "./AgendaPanel";
 import { InterviewPanel, type Span } from "./InterviewPanel";
 import { NotesPanel } from "./NotesPanel";
 import { SuggestionsPanel } from "./SuggestionsPanel";
@@ -33,25 +35,111 @@ export function ReviewPage({ lessonId }: { lessonId: string }) {
       </>
     );
   }
+  if (data.lesson.status === "planned") return <PlannedLesson review={data} reload={review.reload} />;
   return <LessonReview review={data} reload={review.reload} />;
 }
 
-type Tab = "notes" | "interview" | "suggestions";
+function titleOf(review: Review): string {
+  const { lesson } = review;
+  if (lesson.title) return lesson.title;
+  const partner = lesson.viewerRole === "tutor" ? lesson.studentName : lesson.tutorName;
+  if (lesson.status === "planned") return "Next lesson";
+  return partner ? `Lesson with ${partner}` : "Lesson";
+}
+
+function PlannedLesson({ review, reload }: { review: Review; reload: () => Promise<void> }) {
+  const [error, setError] = useState<string | null>(null);
+  const remove = async () => {
+    if (!window.confirm("Delete this plan and everything on it?")) return;
+    try {
+      await api.removePlan(review.lesson.id);
+      go("/");
+    } catch (cause) {
+      setError(errorMessage(cause));
+    }
+  };
+  return (
+    <>
+      <PageHeader title={titleOf(review)}>
+        <Badge tone={LESSON_STATUS.planned.tone}>{LESSON_STATUS.planned.label}</Badge>
+      </PageHeader>
+      <TitleEditor review={review} reload={reload} />
+      <p className="notice">
+        Start the extension in your next Meet call and it records into this plan. Both of you can add topics
+        and readings until then, and after.
+      </p>
+      <AgendaPanel review={review} reload={reload} />
+      <div className="row">
+        <button type="button" className="button quiet danger" onClick={() => void remove()}>
+          Delete plan
+        </button>
+      </div>
+      <ErrorText>{error}</ErrorText>
+    </>
+  );
+}
+
+/** The lesson's name, editable by either side. */
+function TitleEditor({ review, reload }: { review: Review; reload: () => Promise<void> }) {
+  const saved = review.lesson.title ?? "";
+  const [title, setTitle] = useState(saved);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    try {
+      await api.renameLesson(review.lesson.id, title.trim() || null);
+      await reload();
+    } catch (cause) {
+      setError(errorMessage(cause));
+    }
+  };
+  return (
+    <form className="row" onSubmit={(event) => void save(event)}>
+      <input
+        className="input grow"
+        aria-label="Lesson title"
+        placeholder="Name this lesson, such as “Countries”"
+        maxLength={MAX_TITLE_LENGTH}
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+      />
+      {title.trim() !== saved && (
+        <button type="submit" className="button small">
+          Save title
+        </button>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </form>
+  );
+}
+
+type Tab = "notes" | "plan" | "interview" | "suggestions";
+
+/** The line a search result links to with ?line=, or the first line. */
+function initialLine(review: Review): number {
+  const lineId = new URLSearchParams(location.search).get("line");
+  return Math.max(
+    0,
+    review.lines.findIndex((line) => line.id === lineId),
+  );
+}
 
 function LessonReview({ review, reload }: { review: Review; reload: () => Promise<void> }) {
   const { lesson, lines } = review;
   const isTutor = lesson.viewerRole === "tutor";
-  const partner = isTutor ? lesson.studentName : lesson.tutorName;
   const player = useClipPlayer(review.audio);
-  const [current, setCurrent] = useState(0);
+  const [current, setCurrent] = useState(() => initialLine(review));
   const [composer, setComposer] = useState<Composer | null>(null);
   const [span, setSpan] = useState<Span | null>(null);
   const [tab, setTab] = useState<Tab>("notes");
+  const [renaming, setRenaming] = useState(false);
   const status = LESSON_STATUS[lesson.status];
   const length = lesson.endedAt === null ? null : formatLength(lesson.endedAt - lesson.startedAt);
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "notes", label: `Notes ${review.annotations.length}` },
+    { id: "plan", label: `Plan ${review.agenda.length}` },
     { id: "interview", label: `Interview ${review.segments.length}` },
   ];
   if (review.analysis)
@@ -98,13 +186,17 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
 
   return (
     <>
-      <PageHeader title={partner ? `Lesson with ${partner}` : "Lesson"}>
+      <PageHeader title={titleOf(review)}>
         <span className="muted">
           {formatDateTime(lesson.startedAt)}
           {length && ` · ${length}`}
         </span>
         <Badge tone={status.tone}>{status.label}</Badge>
+        <button type="button" className="button quiet small" onClick={() => setRenaming((on) => !on)}>
+          {renaming ? "Done" : "Rename"}
+        </button>
       </PageHeader>
+      {renaming && <TitleEditor review={review} reload={reload} />}
       {lesson.status === "recording" && (
         <p className="notice">The lesson is still being captured. New lines appear as they arrive.</p>
       )}
@@ -151,6 +243,7 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
             ))}
           </div>
           {tab === "notes" && <NotesPanel review={review} onJump={jump} reload={reload} />}
+          {tab === "plan" && <AgendaPanel review={review} reload={reload} />}
           {tab === "interview" && (
             <InterviewPanel
               review={review}

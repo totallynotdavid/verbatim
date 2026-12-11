@@ -902,6 +902,11 @@
     color: var(--text);
   }
 
+  .reading-body {
+    margin-top: var(--space-2);
+    white-space: pre-wrap;
+  }
+
   .segment-question {
     font-weight: var(--weight-medium);
   }

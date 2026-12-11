@@ -5,6 +5,7 @@ import type {
   RubricDimension,
   RubricRating,
   RunStatus,
+  SearchKind,
   Topic,
 } from "@verbatim/contract";
 
@@ -40,6 +41,13 @@ export const LESSON_STATUS: Record<LessonStatus, Label> = {
   processing: { label: "Processing", tone: "yellow" },
   ready: { label: "Ready", tone: "green" },
   incomplete: { label: "Incomplete", tone: "neutral" },
+};
+
+export const SEARCH_KIND: Record<SearchKind, Label> = {
+  title: { label: "Title", tone: "neutral" },
+  agenda: { label: "Plan", tone: "blue" },
+  line: { label: "Said", tone: "green" },
+  note: { label: "Note", tone: "purple" },
 };
 
 export const TOPIC: Record<Topic, Label> = {
