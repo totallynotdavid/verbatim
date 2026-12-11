@@ -15,6 +15,7 @@ From the repository root:
 
 ```sh
 bun run typecheck   # tsc in every package, and `wxt prepare` for the extension
+bun run test        # vitest in packages/convex and apps/extension
 bun run build       # next build and wxt build
 ```
 
@@ -24,8 +25,17 @@ Both use the committed generated files. See
 The extension build writes `apps/extension/.output/chrome-mv3`, which you can
 load unpacked in Chrome. See [SETUP.md](SETUP.md#7-load-the-extension).
 
-The repository has no test suite and no linter script. `bun run lint` runs
-nothing, because no package defines a `lint` task.
+The backend tests in `packages/convex/tests` run the real Convex functions and
+HTTP routes in memory through
+[convex-test](https://docs.convex.dev/testing/convex-test), so they need no
+deployment. They cover who may read and write what, the review schedule, and the
+pronunciation-analysis worker routes. The extension tests in
+`apps/extension/tests` drive caption capture against a simulated Meet panel.
+Each test takes its expected values from the matching page in [docs](docs/), so
+change the page and the test together.
+
+The repository has no linter script. `bun run lint` runs nothing, because no
+package defines a `lint` task.
 
 ## Format documentation
 

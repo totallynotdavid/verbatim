@@ -22,4 +22,4 @@ first.
   describes.
 - Format Markdown with
   `bunx prettier --print-width 80 --prose-wrap always --write '**/*.md'`.
-- Run `bun run typecheck` before you finish.
+- Run `bun run typecheck` and `bun run test` before you finish.

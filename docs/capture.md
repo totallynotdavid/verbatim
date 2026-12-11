@@ -48,10 +48,25 @@ in the source tree.
   See [auth.md](auth.md#consent).
 - **Captions.**
   [`content/captions.ts`](../apps/extension/src/content/captions.ts) watches the
-  caption panel and emits a row once its text settles. The service worker
-  batches rows (up to 50, flushed every 4 seconds) into
+  caption panel and emits a row once its text settles. Rows become lines by
+  these rules:
+  - A row is emitted once its text has not changed for 1.5 seconds. Its
+    `startMs` is when the row first appeared and its `endMs` is its last change.
+  - Text Meet appends to an emitted row becomes a new line holding only the new
+    words. It starts where the previous line ended.
+  - A row Meet reuses for another speaker, a row Meet removes, and every row
+    still open on **Stop lesson** are emitted at once.
+  - A line with the same speaker and text as one emitted in the last 10 seconds
+    is dropped, because Meet sometimes tears a row down and redraws it.
+  - The panel is found by an ARIA region whose label names captions in English,
+    Spanish, Portuguese, French or German, and rows by Meet's class names or,
+    failing that, by the speaker's avatar. Meet's buttons in the panel are never
+    captured.
+
+  The service worker batches rows (up to 50, flushed every 4 seconds) into
   `transcriptLines.append`. Each row carries an `order`, and `append` skips an
   `order` that already exists, so a retried batch inserts nothing twice.
+
 - **Audio.** The offscreen document
   ([`offscreen/recorder.ts`](../apps/extension/src/offscreen/recorder.ts)) mixes
   the tab stream and the microphone into one `MediaRecorder` stream at 32 kbps

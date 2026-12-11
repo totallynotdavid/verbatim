@@ -12,7 +12,7 @@
 		"@convex-dev/auth": "^0.0.90",
 		"@verbatim/backend": "workspace:*",
 		"@verbatim/ui": "workspace:*",
-		"convex": "^1.27.0",
+		"convex": "^1.51.2",
 		"framer-motion": "^12.23.12",
 		"lucide-react": "^0.475.0",
 		"next": "^15.4.0",

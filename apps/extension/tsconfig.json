@@ -1,4 +1,4 @@
 {
 	"extends": "./.wxt/tsconfig.json",
-	"include": ["src", "wxt.config.ts", ".wxt/**/*"]
+	"include": ["src", "tests", "wxt.config.ts", "vitest.config.ts", ".wxt/**/*"]
 }
