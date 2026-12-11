@@ -3,7 +3,7 @@
 `/` lists the pair's lessons, newest first. Each row shows the date, the start
 time, the recording's length or "no audio", how many notes it carries, and a
 status badge. Opening a lesson goes to `/lessons/<id>`
-([`ReviewPage.tsx`](../src/web/review/ReviewPage.tsx)).
+([`ReviewPage.tsx`](../apps/web/src/client/review/ReviewPage.tsx)).
 
 Lesson status is one of `recording`, `processing`, `ready` and `incomplete`. See
 [capture.md](capture.md) for how a lesson reaches each.
@@ -27,21 +27,21 @@ tab label carries its count.
 
 In the composer, `Ctrl+Enter` saves and `Escape` closes. The shortcuts are
 ignored while typing in a field and when a modifier key is held
-([`useKeys.ts`](../src/web/lib/useKeys.ts)).
+([`useKeys.ts`](../apps/web/src/client/lib/useKeys.ts)).
 
 ## Notes
 
 A note has one of six types, each with its own highlight colour:
 `pronunciation`, `grammar`, `word-choice`, `filler`, `interview-structure`,
 `technical`. The composer is `NoteComposer` in
-[`Transcript.tsx`](../src/web/review/Transcript.tsx).
+[`Transcript.tsx`](../apps/web/src/client/review/Transcript.tsx).
 
 - A note anchors to a character range inside one line (`charStart`, `charEnd`),
   or to the whole line when it has none. Transcript text never changes after it
   is written, so ranges stay valid. A range that covers the whole line is stored
   as no range.
 - A note is at most 2000 characters
-  ([`annotations.ts`](../src/worker/annotations.ts)). The routes are
+  ([`annotations.ts`](../apps/web/src/worker/annotations.ts)). The routes are
   `POST /api/lessons/:id/annotations`, `PATCH /api/annotations/:id` (type or
   text; the anchor never moves) and `DELETE /api/annotations/:id`.
 - Both people see both people's notes. Only a note's author can edit or delete
@@ -54,17 +54,18 @@ A note has one of six types, each with its own highlight colour:
 
 ## Playback
 
-`GET /api/lessons/:id` ([`review.ts`](../src/worker/review.ts)) returns the
-transcript, notes and the audio URL `/api/lessons/:id/audio`
+`GET /api/lessons/:id` ([`review.ts`](../apps/web/src/worker/review.ts)) returns
+the transcript, notes and the audio URL `/api/lessons/:id/audio`
 ([auth.md](auth.md#recording-audio)). The page downloads the recording once into
 a blob and plays every clip from it, so clicking through lines makes no further
 requests.
 
-- **Clip window.** [`clip.ts`](../src/web/lib/clip.ts) maps a line's `startMs`
-  and `endMs` to audio time by subtracting `audioOffsetMs` and adds 250 ms
-  (`CLIP_PADDING_MS`) on each side. Meet stamps a caption when its text settles,
-  so the padding keeps word onsets and endings inside the clip.
-- **Stopping.** [`useClipPlayer.ts`](../src/web/lib/useClipPlayer.ts) pauses at
+- **Clip window.** [`clip.ts`](../apps/web/src/client/lib/clip.ts) maps a line's
+  `startMs` and `endMs` to audio time by subtracting `audioOffsetMs` and adds
+  250 ms (`CLIP_PADDING_MS`) on each side. Meet stamps a caption when its text
+  settles, so the padding keeps word onsets and endings inside the clip.
+- **Stopping.**
+  [`useClipPlayer.ts`](../apps/web/src/client/lib/useClipPlayer.ts) pauses at
   the end of a clip from both `timeupdate` and a `requestAnimationFrame` loop,
   because either can be delayed or suspended on its own.
 - **Duration.** WebM from `MediaRecorder` has no duration in its header, so the

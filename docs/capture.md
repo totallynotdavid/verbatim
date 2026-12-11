@@ -1,11 +1,11 @@
 # Capturing a lesson
 
-The Chrome extension in [`src/extension`](../src/extension) records a Google
+The Chrome extension in [`apps/extension`](../apps/extension) records a Google
 Meet call: the live captions and one mixed audio file of the call and the local
 microphone. It is Chrome-only (Manifest V3, `tabCapture`, offscreen documents).
 [WXT](https://wxt.dev) generates the manifest from
-[`wxt.config.ts`](../wxt.config.ts); there is no `manifest.json` in the source
-tree.
+[`wxt.config.ts`](../apps/extension/wxt.config.ts); there is no `manifest.json`
+in the source tree.
 
 ## Record a lesson
 
@@ -30,7 +30,7 @@ tree.
    captured audio back to your speakers.
 6. The lesson appears in the site's lesson list. A finished lesson has status
    `ready`, an `audio_key`, an `audio_duration_ms`, and an `audio_offset_ms`.
-   Inspect them with
+   Inspect them from `apps/web` with
    `bunx wrangler d1 execute DB --local --command "select * from lessons"`.
 
 ## What the panel tells you
@@ -48,9 +48,10 @@ tree.
 - **Starting.** **Start lesson** calls `POST /api/lessons`, which refuses unless
   both paired users have `standingConsent` set at that moment. See
   [auth.md](auth.md#consent).
-- **Captions.** [`content/captions.ts`](../src/extension/content/captions.ts)
-  watches the caption panel and emits a row once its text settles. Rows become
-  lines by these rules:
+- **Captions.**
+  [`content/captions.ts`](../apps/extension/src/content/captions.ts) watches the
+  caption panel and emits a row once its text settles. Rows become lines by
+  these rules:
   - A row is emitted once its text has not changed for 1.5 seconds. Its
     `startMs` is when the row first appeared and its `endMs` is its last change.
   - Text Meet appends to an emitted row becomes a new line holding only the new
@@ -66,15 +67,15 @@ tree.
 
   The service worker batches rows (up to 50, flushed every 4 seconds) into
   `POST /api/lessons/:id/lines`. Each row carries an `order`, and
-  [`appendLines`](../src/worker/lessons.ts) skips an `order` the lesson already
-  holds, so a retried batch inserts nothing twice. It returns
+  [`appendLines`](../apps/web/src/worker/lessons.ts) skips an `order` the lesson
+  already holds, so a retried batch inserts nothing twice. It returns
   `{ inserted, skipped }` and refuses with 409 once the lesson stops recording.
   A caption's speaker label is matched to the tutor or student whose name is the
   same, ignoring case.
 
 - **Audio.** The offscreen document
-  ([`offscreen/recorder.ts`](../src/extension/offscreen/recorder.ts)) mixes the
-  tab stream and the microphone into one `MediaRecorder` stream at 32 kbps
+  ([`offscreen/recorder.ts`](../apps/extension/src/offscreen/recorder.ts)) mixes
+  the tab stream and the microphone into one `MediaRecorder` stream at 32 kbps
   WebM/Opus, about 14 MB an hour. It buffers the whole lesson and uploads once
   on **Stop lesson**: `POST /api/lessons/:id/finish`, then
   `PUT /api/lessons/:id/audio?durationMs=&offsetMs=` with the WebM as the body.
@@ -88,9 +89,10 @@ tree.
 - **Token.** `/connect` issues an API token named "Chrome extension" (see
   [auth.md](auth.md#api-tokens)). The extension stores it with the origin of the
   page that sent it
-  ([`background/auth.ts`](../src/extension/background/auth.ts)) and sends every
-  API call there. The token does not expire. A 401 marks it rejected, and only a
-  new handoff replaces it. Revoking it in Settings disconnects the extension.
+  ([`background/auth.ts`](../apps/extension/src/background/auth.ts)) and sends
+  every API call there. The token does not expire. A 401 marks it rejected, and
+  only a new handoff replaces it. Revoking it in Settings disconnects the
+  extension.
 
 ## Configuration
 
@@ -98,10 +100,34 @@ tree.
 | ---------------- | ---------------------------- | ---------------------------------------------- |
 | `WXT_WEB_ORIGIN` | `https://verbatim.rising.sh` | Site the extension opens to connect, at build. |
 
-`externally_connectable` in `wxt.config.ts` lists `http://localhost/*` and
-`https://verbatim.rising.sh/*`. A site on any other origin cannot hand over a
-token until it is added there.
+`externally_connectable` in `wxt.config.ts` lists
+`https://verbatim.rising.sh/*`, and in every build except the store package also
+`http://localhost/*`. A site on any other origin cannot hand over a token until
+it is added there.
 
 If Meet's Content-Security-Policy interferes with the WXT dev server's reload
-client, use `bun run extension:build` and reload the extension in
+client, run `bun run build` in `apps/extension` and reload the extension in
 `chrome://extensions`.
+
+## Chrome Web Store
+
+`bun run zip` in `apps/extension` builds the store package
+`.output/verbatim-capture-<version>-chrome.zip`. CI builds the same file on
+every push and keeps it as the `verbatim-capture-chrome` artifact. The store
+package differs from `bun run build` in two ways:
+
+- Its manifest has no `key`. The store refuses a package that carries one and
+  assigns the extension its own ID.
+- It lists only `https://verbatim.rising.sh/*` in `host_permissions` and
+  `externally_connectable`.
+
+The site messages the extension by ID: `EXTENSION_ID` in
+[`@verbatim/contract`](../packages/contract/src/index.ts). Chrome derives that
+ID from the public key, and a test checks that `EXTENSION_ID` matches
+`EXTENSION_KEY` in `wxt.config.ts`. After the first upload, copy the item's
+public key from the store dashboard into `EXTENSION_KEY` and its ID into
+`EXTENSION_ID`. Unpacked builds then get the store's ID too.
+
+Raise `version` in
+[`apps/extension/package.json`](../apps/extension/package.json) before each
+upload; the store refuses a version it has seen.

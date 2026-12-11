@@ -9,19 +9,20 @@ POST /logout                 ends every session of the user
 GET  /api/me                 the signed-in user, or 401
 ```
 
-Google is the only provider ([`routes/auth.ts`](../src/worker/routes/auth.ts),
-[`google.ts`](../src/worker/google.ts)). `/auth/google` stores the OAuth state
-and PKCE verifier in a 10-minute `verbatim_google` cookie and redirects to
-Google. The callback checks the state, exchanges the code, and accepts the ID
-token only when its audience, issuer and expiry are valid and the email is
-verified. The first sign-in creates the user; the email is stored lowercased. A
-failed sign-in lands on `/?login=failed`.
+Google is the only provider
+([`routes/auth.ts`](../apps/web/src/worker/routes/auth.ts),
+[`google.ts`](../apps/web/src/worker/google.ts)). `/auth/google` stores the
+OAuth state and PKCE verifier in a 10-minute `verbatim_google` cookie and
+redirects to Google. The callback checks the state, exchanges the code, and
+accepts the ID token only when its audience, issuer and expiry are valid and the
+email is verified. The first sign-in creates the user; the email is stored
+lowercased. A failed sign-in lands on `/?login=failed`.
 
 The session is the `verbatim_session` cookie: `httpOnly`, `Secure`,
 `SameSite=Lax`, 30 days. Its value is the user id, a session version and the
 expiry, signed with HMAC-SHA256 under `SESSION_SECRET`
-([`session.ts`](../src/worker/session.ts)). A cookie whose signature, expiry or
-version does not match is refused with 401.
+([`session.ts`](../apps/web/src/worker/session.ts)). A cookie whose signature,
+expiry or version does not match is refused with 401.
 
 Signing out bumps the user's session version, so every cookie the user holds, in
 every browser, stops working. Rotating `SESSION_SECRET` signs out everyone.
@@ -37,7 +38,7 @@ The OAuth client and the secrets are set up in [deploy.md](deploy.md).
 | `POST /api/invite/accept` | `{ code }`    | Pairs the user with the code's owner.  |
 | `POST /api/me/consent`    | `{ consent }` | Sets the user's standing consent flag. |
 
-[`pairing.ts`](../src/worker/pairing.ts) holds the rules:
+[`pairing.ts`](../apps/web/src/worker/pairing.ts) holds the rules:
 
 - A second role change is refused with 409.
 - An invite code is six characters from an alphabet without look-alikes (no `I`,
@@ -48,15 +49,15 @@ The OAuth client and the secrets are set up in [deploy.md](deploy.md).
 
 ## Consent
 
-`POST /api/lessons` ([`lessons.ts`](../src/worker/lessons.ts)) reads both users'
-`standing_consent` at call time and refuses to create a lesson unless both are
-true. The lesson stores `consent_tutor` and `consent_student`, so a later change
-to the flag does not alter an existing lesson.
+`POST /api/lessons` ([`lessons.ts`](../apps/web/src/worker/lessons.ts)) reads
+both users' `standing_consent` at call time and refuses to create a lesson
+unless both are true. The lesson stores `consent_tutor` and `consent_student`,
+so a later change to the flag does not alter an existing lesson.
 
 ## Who can read and write what
 
 Every route that touches a lesson checks the user against it with a helper from
-[`access.ts`](../src/worker/access.ts).
+[`access.ts`](../apps/web/src/worker/access.ts).
 
 | Helper         | Rule                                                      | Refusal                     |
 | -------------- | --------------------------------------------------------- | --------------------------- |
@@ -87,9 +88,10 @@ GET /api/lessons/<lessonId>/audio
 GET /api/retries/<retryId>/audio
 ```
 
-Both go through `serveObject` in [`storage.ts`](../src/worker/storage.ts), which
-answers `Range` requests with 206, sends an `ETag`, and answers a matching
-conditional request with 304. A retry is checked through its review card.
+Both go through `serveObject` in
+[`storage.ts`](../apps/web/src/worker/storage.ts), which answers `Range`
+requests with 206, sends an `ETag`, and answers a matching conditional request
+with 304. A retry is checked through its review card.
 
 | Status | Cause                                       |
 | ------ | ------------------------------------------- |
@@ -104,7 +106,7 @@ sent with `private, max-age=3600`.
 ## API tokens
 
 The extension and scripts call the API with a bearer token instead of the cookie
-([`api-tokens.ts`](../src/worker/api-tokens.ts)).
+([`api-tokens.ts`](../apps/web/src/worker/api-tokens.ts)).
 
 ```text
 POST   /api/tokens        { name }   201, the token row and its secret
@@ -118,9 +120,9 @@ is shown once, and only its SHA-256 is stored. Each use stamps `last_used_at`.
 
 Every other `/api/*` route accepts either the cookie or a token. A malformed
 `Authorization` header gets 401. After five unknown tokens from one address
-within 15 minutes ([`login-limit.ts`](../src/worker/login-limit.ts)), that
-address gets 429 with `Retry-After` until the window ends. A valid token still
-works from a locked address.
+within 15 minutes ([`login-limit.ts`](../apps/web/src/worker/login-limit.ts)),
+that address gets 429 with `Retry-After` until the window ends. A valid token
+still works from a locked address.
 
 ## Replicate's routes
 

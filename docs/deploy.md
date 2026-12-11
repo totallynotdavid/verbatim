@@ -2,12 +2,15 @@
 
 A push to `master` deploys once `bun run check` passes. The `deploy` job in
 [`ci.yml`](../.github/workflows/ci.yml) applies new migrations, then runs
-`bun run deploy`. It reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
-from the repository's Actions secrets.
+`bun run deploy` in `apps/web`. It reads `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID` from the repository's Actions secrets.
 
 The Worker serves `verbatim.rising.sh` as a custom domain.
-[`wrangler.jsonc`](../wrangler.jsonc) names its D1 database, R2 bucket and
-queue.
+[`wrangler.jsonc`](../apps/web/wrangler.jsonc) names its D1 database, R2 bucket
+and queue. Run every `wrangler` command on this page from `apps/web`.
+
+The extension is released separately, through the
+[Chrome Web Store](capture.md#chrome-web-store).
 
 ## A new Cloudflare account
 
@@ -43,5 +46,5 @@ asks for the `openid`, `email` and `profile` scopes.
 
 ## Migrations
 
-`bun run db:migrate:remote` applies every migration in `drizzle/` that the
-database has not seen. CI runs it before each deploy.
+`bun run db:migrate:remote` applies every migration in `apps/web/drizzle/` that
+the database has not seen. CI runs it before each deploy.

@@ -26,6 +26,15 @@ jobs:
 
       - run: bun run check
 
+      - run: bun run zip
+        working-directory: apps/extension
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verbatim-capture-chrome
+          path: apps/extension/.output/*.zip
+          if-no-files-found: error
+
   deploy:
     name: Deploy verbatim.rising.sh
     needs: check
@@ -48,6 +57,8 @@ jobs:
 
       # The Worker reads the new schema as soon as it deploys, so migrations land first.
       - run: bun run db:migrate:remote
+        working-directory: apps/web
 
       # Worker secrets are set once with wrangler and survive every deploy.
       - run: bun run deploy
+        working-directory: apps/web

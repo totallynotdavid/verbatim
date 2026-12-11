@@ -15,7 +15,7 @@ bun install
 bun run dev
 ```
 
-`bun run dev` needs a Google OAuth client in `.dev.vars` first
+`bun run dev` needs a Google OAuth client in `apps/web/.dev.vars` first
 ([development](docs/development.md)).
 
 ## What you see

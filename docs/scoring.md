@@ -10,8 +10,8 @@ Verbatim works unchanged.
 
 ## Setup
 
-Set each value as a Worker secret. Locally, put them in `.dev.vars` instead
-([development](development.md)).
+Set each value as a Worker secret, from `apps/web`. Locally, put them in
+`apps/web/.dev.vars` instead ([development](development.md)).
 
 **Replicate.** Create an API token on a Replicate account with billing, then:
 
@@ -66,10 +66,10 @@ POST /api/lessons/:id/runs ──▶ queue: submit-run ──▶ Replicate
    gets 409.
 2. `submitRun` moves the run to `transcribing` and creates a Replicate
    prediction on the model version pinned as `WHISPERX_VERSION` in
-   [`scoring.ts`](../src/worker/scoring.ts). The input is `audio_file` (a
-   run-scoped URL to `/scoring/audio`), `language: "en"`, `align_output: true`
-   and `diarization: false`, with the callback as webhook for the `completed`
-   event. It sends `Cancel-After: 15m`.
+   [`scoring.ts`](../apps/web/src/worker/scoring.ts). The input is `audio_file`
+   (a run-scoped URL to `/scoring/audio`), `language: "en"`,
+   `align_output: true` and `diarization: false`, with the callback as webhook
+   for the `completed` event. It sends `Cancel-After: 15m`.
 3. Replicate fetches the audio, then posts the prediction to
    `/scoring/whisperx`. The first delivery moves the run to `scoring`.
 4. `flagWords` turns the aligned words into drafts and `saveSuggestions` writes
@@ -84,11 +84,13 @@ stop Replicate.
 
 `GET /api/lessons/:id` gives the tutor the latest run, the pending drafts
 (lowest confidence first), and counts of confirmed and dismissed ones
-([`review.ts`](../src/worker/review.ts)). The student gets no run or drafts.
+([`review.ts`](../apps/web/src/worker/review.ts)). The student gets no run or
+drafts.
 
 ### Which words become drafts
 
-`flagWords` in [`scoring.ts`](../src/worker/scoring.ts) keeps a word when:
+`flagWords` in [`scoring.ts`](../apps/web/src/worker/scoring.ts) keeps a word
+when:
 
 - it has both a `start` time and an alignment `score`, and the score is below
   `LOW_CONFIDENCE` (0.35);
@@ -133,9 +135,9 @@ token = HMAC-SHA256(SCORING_CALLBACK_SECRET, "<purpose>:<runId>")   # hex
 ```
 
 `purpose` is `audio` or `callback`. `authorizeRun` in
-[`scoring.ts`](../src/worker/scoring.ts) checks the token before
-[`routes/scoring.ts`](../src/worker/routes/scoring.ts) reads a body or loads a
-row:
+[`scoring.ts`](../apps/web/src/worker/scoring.ts) checks the token before
+[`routes/scoring.ts`](../apps/web/src/worker/routes/scoring.ts) reads a body or
+loads a row:
 
 | Status | Cause                                                     |
 | ------ | --------------------------------------------------------- |
@@ -157,7 +159,7 @@ the run on, and a late or repeated delivery gets 200 and changes nothing.
 ## Retry scoring
 
 Saving a take sends a `score-retry` job when `OPENPRONOUNCE_URL` is set.
-`scoreRetry` in [`retries.ts`](../src/worker/retries.ts) runs it:
+`scoreRetry` in [`retries.ts`](../apps/web/src/worker/retries.ts) runs it:
 
 1. The expected text is the phrase the student was asked to say. For a note
    anchored to a range it is that range of the line's text. For a line-level

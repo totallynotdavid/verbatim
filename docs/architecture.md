@@ -17,52 +17,69 @@ Chrome extension captures a Google Meet lesson and sends it to the same API.
                                   Replicate (WhisperX)               OpenPronounce (Modal)
 ```
 
+## Packages
+
+The repository is a Bun workspace. Each package has its own `package.json`,
+scripts and dependencies.
+
+| Package                                     | Name                  | Holds                                                                                    |
+| ------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------- |
+| [`apps/web`](../apps/web)                   | `@verbatim/web`       | The Worker (`src/worker`), the site (`src/client`), the migrations and the Worker tests. |
+| [`apps/extension`](../apps/extension)       | `@verbatim/extension` | The Chrome extension, built with WXT and released on its own version.                    |
+| [`packages/contract`](../packages/contract) | `@verbatim/contract`  | Names and shapes the Worker, the site and the extension share.                           |
+
+The Worker and the site are one package because they build and deploy as one
+Worker. `@verbatim/contract` ships its TypeScript source, and each app compiles
+it in its own build.
+
 ## Request path
 
-[`src/worker/index.ts`](../src/worker/index.ts) builds one Hono app:
+[`src/worker/index.ts`](../apps/web/src/worker/index.ts) builds one Hono app:
 
 1. `/auth/google`, `/auth/google/callback` and `POST /logout` go to
-   [`routes/auth.ts`](../src/worker/routes/auth.ts).
+   [`routes/auth.ts`](../apps/web/src/worker/routes/auth.ts).
 2. `/scoring/audio` and `/scoring/whisperx` go to
-   [`routes/scoring.ts`](../src/worker/routes/scoring.ts), authorized by a
-   run-scoped token ([scoring](scoring.md#worker-authorization)).
-3. `/api/*` goes to [`routes/api.ts`](../src/worker/routes/api.ts). It resolves
-   the caller from the session cookie or a bearer token
-   ([`session.ts`](../src/worker/session.ts)), validates the body with zod, and
-   calls one feature module. An unknown `/api` path gets a JSON 404.
+   [`routes/scoring.ts`](../apps/web/src/worker/routes/scoring.ts), authorized
+   by a run-scoped token ([scoring](scoring.md#worker-authorization)).
+3. `/api/*` goes to [`routes/api.ts`](../apps/web/src/worker/routes/api.ts). It
+   resolves the caller from the session cookie or a bearer token
+   ([`session.ts`](../apps/web/src/worker/session.ts)), validates the body with
+   zod, and calls one feature module. An unknown `/api` path gets a JSON 404.
 4. Everything else is served from `dist/client` through the `ASSETS` binding,
    with the SPA's `index.html` as the fallback.
 
-A feature module throws `Refused` ([`errors.ts`](../src/worker/errors.ts)) with
-a status and a message. `index.ts` turns it into `{ "error": message }`.
+A feature module throws `Refused`
+([`errors.ts`](../apps/web/src/worker/errors.ts)) with a status and a message.
+`index.ts` turns it into `{ "error": message }`.
 
-The queue handler, `handleJobs` in [`jobs.ts`](../src/worker/jobs.ts), runs four
-jobs: `submit-run`, `expire-run`, `cancel-prediction` and `score-retry`.
+The queue handler, `handleJobs` in [`jobs.ts`](../apps/web/src/worker/jobs.ts),
+runs four jobs: `submit-run`, `expire-run`, `cancel-prediction` and
+`score-retry`.
 
 ## Worker modules
 
-| File                                                                                                                   | Owns                                                                       |
-| ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [`google.ts`](../src/worker/google.ts), [`session.ts`](../src/worker/session.ts), [`users.ts`](../src/worker/users.ts) | Google sign-in, the session cookie, finding or creating a user.            |
-| [`api-tokens.ts`](../src/worker/api-tokens.ts), [`login-limit.ts`](../src/worker/login-limit.ts)                       | Bearer tokens for the extension and the lockout after unknown tokens.      |
-| [`pairing.ts`](../src/worker/pairing.ts)                                                                               | Role, invite codes, pairing, consent.                                      |
-| [`access.ts`](../src/worker/access.ts)                                                                                 | Who may read or write a lesson or card.                                    |
-| [`lessons.ts`](../src/worker/lessons.ts)                                                                               | Starting a lesson, appending caption lines, the recording.                 |
-| [`review.ts`](../src/worker/review.ts)                                                                                 | The lesson list and one lesson's transcript, notes, segments and analysis. |
-| [`annotations.ts`](../src/worker/annotations.ts)                                                                       | Note writes and their review cards.                                        |
-| [`cards.ts`](../src/worker/cards.ts), [`scheduling.ts`](../src/worker/scheduling.ts)                                   | The study queue and SM-2.                                                  |
-| [`retries.ts`](../src/worker/retries.ts)                                                                               | Retry takes and their OpenPronounce score.                                 |
-| [`interview.ts`](../src/worker/interview.ts)                                                                           | The question bank, answer segments and rubrics.                            |
-| [`scoring.ts`](../src/worker/scoring.ts)                                                                               | Lesson analysis runs, flagging words, suggestions.                         |
-| [`trends.ts`](../src/worker/trends.ts)                                                                                 | Aggregates across the viewer's lessons.                                    |
-| [`storage.ts`](../src/worker/storage.ts)                                                                               | Serving an R2 object with ETag and range support.                          |
-| [`db/schema.ts`](../src/worker/db/schema.ts), [`db/client.ts`](../src/worker/db/client.ts)                             | The drizzle schema and the D1 client.                                      |
-| [`src/shared/model.ts`](../src/shared/model.ts)                                                                        | Names and shapes the Worker, the site and the extension share.             |
+| File                                                                                                                                              | Owns                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [`google.ts`](../apps/web/src/worker/google.ts), [`session.ts`](../apps/web/src/worker/session.ts), [`users.ts`](../apps/web/src/worker/users.ts) | Google sign-in, the session cookie, finding or creating a user.            |
+| [`api-tokens.ts`](../apps/web/src/worker/api-tokens.ts), [`login-limit.ts`](../apps/web/src/worker/login-limit.ts)                                | Bearer tokens for the extension and the lockout after unknown tokens.      |
+| [`pairing.ts`](../apps/web/src/worker/pairing.ts)                                                                                                 | Role, invite codes, pairing, consent.                                      |
+| [`access.ts`](../apps/web/src/worker/access.ts)                                                                                                   | Who may read or write a lesson or card.                                    |
+| [`lessons.ts`](../apps/web/src/worker/lessons.ts)                                                                                                 | Starting a lesson, appending caption lines, the recording.                 |
+| [`review.ts`](../apps/web/src/worker/review.ts)                                                                                                   | The lesson list and one lesson's transcript, notes, segments and analysis. |
+| [`annotations.ts`](../apps/web/src/worker/annotations.ts)                                                                                         | Note writes and their review cards.                                        |
+| [`cards.ts`](../apps/web/src/worker/cards.ts), [`scheduling.ts`](../apps/web/src/worker/scheduling.ts)                                            | The study queue and SM-2.                                                  |
+| [`retries.ts`](../apps/web/src/worker/retries.ts)                                                                                                 | Retry takes and their OpenPronounce score.                                 |
+| [`interview.ts`](../apps/web/src/worker/interview.ts)                                                                                             | The question bank, answer segments and rubrics.                            |
+| [`scoring.ts`](../apps/web/src/worker/scoring.ts)                                                                                                 | Lesson analysis runs, flagging words, suggestions.                         |
+| [`trends.ts`](../apps/web/src/worker/trends.ts)                                                                                                   | Aggregates across the viewer's lessons.                                    |
+| [`storage.ts`](../apps/web/src/worker/storage.ts)                                                                                                 | Serving an R2 object with ETag and range support.                          |
+| [`db/schema.ts`](../apps/web/src/worker/db/schema.ts), [`db/client.ts`](../apps/web/src/worker/db/client.ts)                                      | The drizzle schema and the D1 client.                                      |
+| [`packages/contract`](../packages/contract/src/index.ts)                                                                                          | Names and shapes the Worker, the site and the extension share.             |
 
 ## Data model
 
-All tables are in [`db/schema.ts`](../src/worker/db/schema.ts). Migrations in
-`drizzle/` are generated from it.
+All tables are in [`db/schema.ts`](../apps/web/src/worker/db/schema.ts).
+Migrations in `apps/web/drizzle/` are generated from it.
 
 ```text
 users ─┬─ partner_id ─▶ users

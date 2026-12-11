@@ -9,7 +9,7 @@ way. Neither page needs the extension.
 
 A card shows the note's type, the lesson it came from and who wrote it, the
 flagged line with the marked word range if the note had one, and the note
-([`Queue.tsx`](../src/web/pages/Queue.tsx)).
+([`Queue.tsx`](../apps/web/src/client/pages/Queue.tsx)).
 
 1. **Play original** plays the clip from that card's lesson recording, with the
    same 250 ms padding as the transcript. `space` plays it again.
@@ -29,11 +29,11 @@ flagged line with the marked word range if the note had one, and the note
 
 The shortcuts are ignored while typing in a field or a select, when a modifier
 key is held, and for `space` or `Enter` on a focused button
-([`useKeys.ts`](../src/web/lib/useKeys.ts)).
+([`useKeys.ts`](../apps/web/src/client/lib/useKeys.ts)).
 
 ## Scheduling
 
-[`scheduling.ts`](../src/worker/scheduling.ts) implements SM-2:
+[`scheduling.ts`](../apps/web/src/worker/scheduling.ts) implements SM-2:
 
 - A pass (grade 3 or more) after zero passes schedules 1 day, after one pass 6
   days, and after that `round(interval × ease)`.
@@ -44,7 +44,8 @@ key is held, and for `space` or `Enter` on a focused button
   card starts at 2.5.
 - `dueAt` is the review time plus the interval in days.
 
-The four buttons map to SM-2 grades in [`labels.ts`](../src/web/lib/labels.ts):
+The four buttons map to SM-2 grades in
+[`labels.ts`](../apps/web/src/client/lib/labels.ts):
 
 | Button | Key | Grade | Ease change |
 | ------ | --- | ----- | ----------- |
@@ -63,7 +64,7 @@ the larger ease penalty of grade 0.
 - **Creation.** `createAnnotation` writes the note and its `cards` row in one D1
   batch. `confirmSuggestion` does the same for a confirmed suggestion. Both
   build the statements with `insertAnnotation`
-  ([`annotations.ts`](../src/worker/annotations.ts)). A new card is due
+  ([`annotations.ts`](../apps/web/src/worker/annotations.ts)). A new card is due
   immediately.
 - **Editing.** `updateAnnotation` changes a note's text or type and leaves its
   card's schedule alone.
@@ -74,8 +75,8 @@ the larger ease penalty of grade 0.
 
 A retry is a row in `retries`, separate from the lesson audio. The browser
 records with `getUserMedia` and `MediaRecorder`
-([`useMicRecorder.ts`](../src/web/lib/useMicRecorder.ts)). This is the website's
-own microphone permission, unrelated to the extension's.
+([`useMicRecorder.ts`](../apps/web/src/client/lib/useMicRecorder.ts)). This is
+the website's own microphone permission, unrelated to the extension's.
 
 - **Container.** The recorder uses the first type the browser supports from
   `audio/webm;codecs=opus`, `audio/webm`, `audio/ogg;codecs=opus`, `audio/mp4`.
@@ -85,15 +86,15 @@ own microphone permission, unrelated to the extension's.
 - **Upload.** `POST /api/cards/:id/retries?durationMs=` with the take as the
   body returns 201 and the retry's id. `DELETE /api/retries/:id` removes it.
 - **Limits.** The recorder stops itself at 60 seconds.
-  [`checkRetry`](../src/worker/retries.ts) refuses a duration that is not
-  positive or exceeds 120 seconds, and a card holds at most 20 takes. A take is
-  at most 10 MB. Every check runs before the body is read, so a refused take
+  [`checkRetry`](../apps/web/src/worker/retries.ts) refuses a duration that is
+  not positive or exceeds 120 seconds, and a card holds at most 20 takes. A take
+  is at most 10 MB. Every check runs before the body is read, so a refused take
   stores nothing.
 - **Which notes.** Only `pronunciation` and `filler` notes accept takes.
-  `RETRY_TYPES` in [`model.ts`](../src/shared/model.ts) lists them. The card
-  hides the recorder for other types, and `checkRetry` refuses the upload.
-  Changing a note's type later leaves its takes listed and playable but offers
-  no new recording.
+  `RETRY_TYPES` in [`@verbatim/contract`](../packages/contract/src/index.ts)
+  lists them. The card hides the recorder for other types, and `checkRetry`
+  refuses the upload. Changing a note's type later leaves its takes listed and
+  playable but offers no new recording.
 - **Playback.** Takes are served from `GET /api/retries/:id/audio`
   ([auth.md](auth.md#recording-audio)).
 - **Scoring.** When a pronunciation worker is configured, each saved take is
@@ -101,7 +102,7 @@ own microphone permission, unrelated to the extension's.
 
 ## Trends
 
-`GET /api/trends` ([`trends.ts`](../src/worker/trends.ts)) reads every
+`GET /api/trends` ([`trends.ts`](../apps/web/src/worker/trends.ts)) reads every
 transcript line and note of the pair's lessons and writes nothing.
 
 - **Words per minute.** All transcribed words over the time from the lesson

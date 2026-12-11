@@ -10,7 +10,7 @@ microphone.
 `/questions` lists every question, newest first, with the number of tagged
 answers that cite it. A field filters the list by text, tag or topic. The tutor
 can create, edit and delete questions. The student sees the same list without
-the controls ([`Questions.tsx`](../src/web/pages/Questions.tsx)).
+the controls ([`Questions.tsx`](../apps/web/src/client/pages/Questions.tsx)).
 
 | Field        | Values                                                                |
 | ------------ | --------------------------------------------------------------------- |
@@ -23,7 +23,8 @@ A question that a segment cites cannot be deleted. The error names how many
 segments use it; untag them first. The routes are `GET /api/questions`,
 `POST /api/questions`, `PATCH /api/questions/:id` and
 `DELETE /api/questions/:id`. The writes are in
-[`interview.ts`](../src/worker/interview.ts) and require `role === "tutor"`.
+[`interview.ts`](../apps/web/src/worker/interview.ts) and require
+`role === "tutor"`.
 
 ## Tagging an answer
 
@@ -35,7 +36,7 @@ segments use it; untag them first. The routes are `GET /api/questions`,
    `/questions` instead.
 3. The tagged lines carry an accent rule on their left, and the **Interview**
    tab's count goes up
-   ([`InterviewPanel.tsx`](../src/web/review/InterviewPanel.tsx)).
+   ([`InterviewPanel.tsx`](../apps/web/src/client/review/InterviewPanel.tsx)).
 
 Segments cannot overlap, because one run of lines answers one question. A tag
 that crosses an existing segment is refused. A selection inside one line opens

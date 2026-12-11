@@ -1,0 +1,169 @@
+import { eq, inArray } from "drizzle-orm";
+import type { AnnotationSource, AnnotationType } from "@verbatim/contract";
+import { ownLesson, type Lesson } from "./access";
+import { batch, type Db } from "./db/client";
+import { annotations, cards, lines, retries } from "./db/schema";
+import { forbidden, notFound, Refused } from "./errors";
+import { newCardState } from "./scheduling";
+import type { User } from "./users";
+
+export const MAX_NOTE_LENGTH = 2000;
+
+export function normalizeNote(note: string): string {
+  const trimmed = note.trim();
+  if (trimmed === "") throw new Refused("A note cannot be empty");
+  if (trimmed.length > MAX_NOTE_LENGTH) {
+    throw new Refused(`A note cannot be longer than ${MAX_NOTE_LENGTH} characters`);
+  }
+  return trimmed;
+}
+
+export type Range = { charStart: number | null; charEnd: number | null };
+
+/** Checks an optional word range. A range over the whole line is stored as no range. */
+export function normalizeRange(text: string, charStart?: number | null, charEnd?: number | null): Range {
+  const none = { charStart: null, charEnd: null };
+  if (charStart == null && charEnd == null) return none;
+  if (charStart == null || charEnd == null)
+    throw new Refused("A word range needs both charStart and charEnd");
+  if (!Number.isInteger(charStart) || !Number.isInteger(charEnd)) {
+    throw new Refused("A word range must use integer character offsets");
+  }
+  if (charStart < 0 || charEnd > text.length || charStart >= charEnd) {
+    throw new Refused("That word range is outside the transcript line");
+  }
+  if (charStart === 0 && charEnd === text.length) return none;
+  return { charStart, charEnd };
+}
+
+export type Line = typeof lines.$inferSelect;
+
+/** A transcript line of this lesson. */
+export async function lessonLine(db: Db, lesson: Lesson, lineId: string): Promise<Line> {
+  const line = await db.select().from(lines).where(eq(lines.id, lineId)).get();
+  if (!line) throw notFound("Transcript line not found");
+  if (line.lessonId !== lesson.id) throw new Refused("That transcript line belongs to a different lesson");
+  return line;
+}
+
+export type NewAnnotation = {
+  lesson: Lesson;
+  line: Line;
+  type: AnnotationType;
+  note: string;
+  range: Range;
+  authorId: string;
+  source: AnnotationSource;
+};
+
+/**
+ * The statements that write a note and its review card together, so a note
+ * never exists without its place in the student's queue.
+ */
+export function insertAnnotation(db: Db, input: NewAnnotation, now: number) {
+  const id = crypto.randomUUID();
+  return {
+    id,
+    statements: [
+      db.insert(annotations).values({
+        id,
+        lessonId: input.lesson.id,
+        lineId: input.line.id,
+        type: input.type,
+        note: input.note,
+        ...input.range,
+        authorId: input.authorId,
+        source: input.source,
+        createdAt: now,
+      }),
+      db.insert(cards).values({
+        id: crypto.randomUUID(),
+        lessonId: input.lesson.id,
+        annotationId: id,
+        studentId: input.lesson.studentId,
+        ...newCardState(now),
+      }),
+    ],
+  };
+}
+
+export type AnnotationInput = {
+  lineId: string;
+  type: AnnotationType;
+  note: string;
+  charStart?: number | null;
+  charEnd?: number | null;
+};
+
+export async function createAnnotation(
+  db: Db,
+  user: User,
+  lessonId: string,
+  input: AnnotationInput,
+): Promise<{ id: string }> {
+  const lesson = await ownLesson(db, user, lessonId);
+  const line = await lessonLine(db, lesson, input.lineId);
+  const { id, statements } = insertAnnotation(
+    db,
+    {
+      lesson,
+      line,
+      type: input.type,
+      note: normalizeNote(input.note),
+      range: normalizeRange(line.text, input.charStart, input.charEnd),
+      authorId: user.id,
+      source: "tutor",
+    },
+    Date.now(),
+  );
+  await batch(db, statements);
+  return { id };
+}
+
+/** Both participants read notes; only the author changes or removes one. */
+async function authoredAnnotation(db: Db, user: User, annotationId: string) {
+  const annotation = await db.select().from(annotations).where(eq(annotations.id, annotationId)).get();
+  if (!annotation) throw notFound("Annotation not found");
+  await ownLesson(db, user, annotation.lessonId);
+  if (annotation.authorId !== user.id) throw forbidden("That note was written by someone else");
+  return annotation;
+}
+
+/** Changes a note's type or text. Its anchor never moves. */
+export async function updateAnnotation(
+  db: Db,
+  user: User,
+  annotationId: string,
+  patch: { type?: AnnotationType; note?: string },
+): Promise<void> {
+  const annotation = await authoredAnnotation(db, user, annotationId);
+  const changes = {
+    ...(patch.type === undefined ? {} : { type: patch.type }),
+    ...(patch.note === undefined ? {} : { note: normalizeNote(patch.note) }),
+  };
+  if (Object.keys(changes).length === 0) return;
+  await db.update(annotations).set(changes).where(eq(annotations.id, annotation.id));
+}
+
+/** Removes a note. Its card, retries and scores cascade; the retry audio is deleted from R2. */
+export async function removeAnnotation(
+  db: Db,
+  bucket: R2Bucket,
+  user: User,
+  annotationId: string,
+): Promise<void> {
+  const annotation = await authoredAnnotation(db, user, annotationId);
+  const keys = (
+    await db
+      .select({ key: retries.audioKey })
+      .from(retries)
+      .where(
+        inArray(
+          retries.cardId,
+          db.select({ id: cards.id }).from(cards).where(eq(cards.annotationId, annotation.id)),
+        ),
+      )
+  ).map((row) => row.key);
+  await db.delete(annotations).where(eq(annotations.id, annotation.id));
+  if (keys.length > 0) await bucket.delete(keys);
+}

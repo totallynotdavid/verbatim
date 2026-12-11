@@ -1,50 +1,24 @@
 {
   "name": "verbatim",
-  "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "extension:dev": "wxt",
-    "extension:build": "wxt build",
-    "deploy": "bun run build && wrangler deploy",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
-    "types": "wrangler types --strict-vars false",
+    "dev": "bun run --filter @verbatim/web dev",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint --deny-warnings",
-    "typecheck": "bun run types && wxt prepare && tsc -p tsconfig.json && tsc -p tsconfig.web.json && tsc -p tsconfig.extension.json",
-    "test": "vitest run",
-    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test && bun run build && bun run extension:build"
-  },
-  "dependencies": {
-    "@hono/zod-validator": "^0.9.1",
-    "drizzle-orm": "^0.45.4",
-    "hono": "^5.0.0",
-    "lucide-react": "^1.90.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "zod": "^4.6.7"
+    "typecheck": "bun run --filter '@verbatim/*' typecheck",
+    "test": "bun run --filter '@verbatim/*' test",
+    "build": "bun run --filter '@verbatim/*' build",
+    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test && bun run build"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.66.0",
-    "@cloudflare/vitest-plugin": "^1.4.11",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "drizzle-kit": "^0.31.11",
-    "happy-dom": "^21.0.4",
     "oxfmt": "^0.75.0",
     "oxlint": "^1.90.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.5",
-    "vitest": "^5.0.5",
-    "wrangler": "^4.156.0",
-    "wxt": "^0.21.5"
+    "typescript": "^7.0.2"
   }
 }

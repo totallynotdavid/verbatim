@@ -4,10 +4,10 @@
    tests.
 2. [Deploy](deploy.md): create the Cloudflare resources, secrets and the Google
    OAuth client.
-3. [Architecture](architecture.md): the request path, the Worker modules and the
-   data model.
+3. [Architecture](architecture.md): the packages, the request path, the Worker
+   modules and the data model.
 4. [Capturing a lesson](capture.md): record a Meet call with the Chrome
-   extension, and what each panel state means.
+   extension, what each panel state means, and the Chrome Web Store package.
 5. [Sign-in, pairing and access](auth.md): roles, consent, who can read and
    write what, and how recordings are served.
 6. [Reviewing a lesson](lessons.md): the transcript, playback and notes.
