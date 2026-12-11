@@ -4,8 +4,9 @@ import {
   type CaptionLine,
   type ExtensionMessage,
   type ExtensionReply,
+  type ExtensionStatus,
 } from "@verbatim/contract";
-import { CONNECT_PATH, FLUSH_INTERVAL_MS, WEB_ORIGIN } from "../shared/config";
+import { CONNECT_PATH, FLUSH_INTERVAL_MS, WEB_ORIGIN, openedByExtension } from "../shared/config";
 import type { CaptureState, ContentMessage } from "../shared/protocol";
 import { IDLE_AUDIO, RECORDING_LOST } from "../shared/protocol";
 import { ApiError, apiUrl, call, isRejected } from "./api";
@@ -519,6 +520,18 @@ export function registerBackground(): void {
   browser.runtime.onMessageExternal.addListener((message: ExtensionMessage, sender, sendResponse) => {
     void (async () => {
       if (message.type === "verbatim:ping") {
+        const auth = await loadAuth();
+        sendResponse({
+          ok: true,
+          extensionVersion: browser.runtime.getManifest().version,
+          connected: connected(auth) !== null,
+          account: auth?.account ?? null,
+          microphone: await audio.readMicPermission(),
+        } satisfies ExtensionStatus);
+        return;
+      }
+      if (message.type === "verbatim:allowMicrophone") {
+        await audio.openMicPermissionPage();
         sendResponse({
           ok: true,
           extensionVersion: browser.runtime.getManifest().version,
@@ -556,7 +569,7 @@ export function registerBackground(): void {
       }
 
       // Close the reconnect tab when the extension opened it.
-      if (sender.tab?.id !== undefined) {
+      if (sender.tab?.id !== undefined && openedByExtension(sender.url)) {
         browser.tabs.remove(sender.tab.id, () => {
           void browser.runtime.lastError;
         });

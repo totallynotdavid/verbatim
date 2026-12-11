@@ -1,8 +1,15 @@
 /** The site the extension opens to connect before any token names one. */
 export const WEB_ORIGIN: string = import.meta.env.WXT_WEB_ORIGIN ?? "https://verbatim.rising.sh";
 
-/** The page that mints a token and hands it to the extension. */
-export const CONNECT_PATH = "/connect";
+/**
+ * The page that mints a token and hands it to the extension. The query marks
+ * the tab as one the extension opened, so it closes the tab once connected.
+ */
+export const CONNECT_PATH = "/connect?from=extension";
+
+export function openedByExtension(url: string | undefined): boolean {
+  return url !== undefined && new URL(url).searchParams.get("from") === "extension";
+}
 
 export const FLUSH_INTERVAL_MS = 4000;
 
