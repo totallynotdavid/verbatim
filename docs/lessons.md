@@ -15,15 +15,16 @@ three tabs: **Notes**, **Interview** ([interview.md](interview.md)) and, once
 the lesson has been analysed, **Suggestions** ([scoring.md](scoring.md)). Each
 tab label carries its count.
 
-| Action                          | Result                                             |
-| ------------------------------- | -------------------------------------------------- |
-| Click a line's time             | Plays that line and stops at the end of the clip.  |
-| `j` / `↓`, `k` / `↑`            | Move to the next or previous line.                 |
-| `space`                         | Plays the current line, or stops it.               |
-| `n`                             | Opens the note composer on the whole current line. |
-| Select words inside one line    | Opens the note composer anchored to the selection. |
-| Select across two or more lines | The tutor tags them as an interview answer.        |
-| **Note** button on a line       | Opens the note composer on the whole line.         |
+| Action                          | Result                                              |
+| ------------------------------- | --------------------------------------------------- |
+| Click a line's time             | Plays that line and stops at the end of the clip.   |
+| `j` / `↓`, `k` / `↑`            | Move to the next or previous line.                  |
+| `space`                         | Plays the current line, or stops it.                |
+| `p`                             | Plays the recording on from the playhead, or stops. |
+| `n`                             | Opens the note composer on the whole current line.  |
+| Select words inside one line    | Opens the note composer anchored to the selection.  |
+| Select across two or more lines | The tutor tags them as an interview answer.         |
+| **Note** button on a line       | Opens the note composer on the whole line.          |
 
 In the composer, `Ctrl+Enter` saves and `Escape` closes. The shortcuts are
 ignored while typing in a field and when a modifier key is held
@@ -72,6 +73,11 @@ requests.
   player uses `audioDurationMs` from the session. When the browser reports a
   non-finite duration, the player seeks far past the end once to make it scan
   the file, with a 3 second timeout.
+- **Whole recording.** The bar above the transcript
+  ([`PlayerBar.tsx`](../apps/web/src/client/review/PlayerBar.tsx)) plays the
+  recording on without stopping, from the playhead or from the current line. It
+  seeks, plays at 0.75×, 1× or 1.25×, and with **Follow** checked moves the
+  current line to the one being spoken. The speed applies to clips as well.
 - **Lines outside the recording.** If audio started late, the time button of an
   earlier line is disabled and reads "No audio for this line" on hover, instead
   of playing whatever is at second zero.

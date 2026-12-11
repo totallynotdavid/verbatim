@@ -4,13 +4,14 @@ import { api, errorMessage } from "../lib/api";
 import { formatDateTime, formatLength } from "../lib/format";
 import { LESSON_STATUS, isRunActive } from "../lib/labels";
 import { go } from "../lib/location";
-import { useClipPlayer } from "../lib/useClipPlayer";
+import { RECORDING_KEY, useClipPlayer } from "../lib/useClipPlayer";
 import { useKeys } from "../lib/useKeys";
 import { usePoll, useResource } from "../lib/useResource";
 import { Badge, ErrorText, PageHeader, Pending } from "../ui";
 import { AgendaPanel } from "./AgendaPanel";
 import { InterviewPanel, type Span } from "./InterviewPanel";
 import { NotesPanel } from "./NotesPanel";
+import { PlayerBar } from "./PlayerBar";
 import { SuggestionsPanel } from "./SuggestionsPanel";
 import { Transcript, type Composer } from "./Transcript";
 
@@ -134,6 +135,7 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
   const [span, setSpan] = useState<Span | null>(null);
   const [tab, setTab] = useState<Tab>("notes");
   const [renaming, setRenaming] = useState(false);
+  const [follow, setFollow] = useState(true);
   const status = LESSON_STATUS[lesson.status];
   const length = lesson.endedAt === null ? null : formatLength(lesson.endedAt - lesson.startedAt);
 
@@ -176,6 +178,11 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
       play(current);
       return true;
     }
+    if (key === "p" && player.status === "ready") {
+      if (player.playing && player.activeKey === RECORDING_KEY) player.stop();
+      else player.playFrom(player.position());
+      return true;
+    }
     const line = lines[current];
     if (key === "n" && line) {
       setComposer({ lineId: line.id, range: null });
@@ -207,13 +214,21 @@ function LessonReview({ review, reload }: { review: Review; reload: () => Promis
       <div className="review">
         <section className="transcript-pane stack-sm" aria-label="Transcript">
           <p className="muted keys">
-            <kbd>j</kbd> <kbd>k</kbd> move · <kbd>space</kbd> play · <kbd>n</kbd> note the line · select words
-            to note them
+            <kbd>j</kbd> <kbd>k</kbd> move · <kbd>space</kbd> play the line · <kbd>p</kbd> play on ·{" "}
+            <kbd>n</kbd> note the line · select words to note them
             {isTutor && ", or select across lines to tag an answer"}
           </p>
           {review.audio === null && (
             <p className="muted">This lesson has no recording, so lines do not play.</p>
           )}
+          <PlayerBar
+            player={player}
+            lines={lines}
+            current={current}
+            follow={follow}
+            onFollow={setFollow}
+            onLine={setCurrent}
+          />
           <ErrorText>{player.error}</ErrorText>
           <Transcript
             review={review}

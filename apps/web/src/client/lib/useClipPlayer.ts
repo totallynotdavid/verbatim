@@ -13,9 +13,23 @@ export type ClipPlayer = {
   /** The clip playing, or the last one played. */
   activeKey: string | null;
   play: (key: string, line: { startMs: number; endMs: number }) => void;
+  /** Plays the recording from a point, in recording ms, to its end, under RECORDING_KEY. */
+  playFrom: (recordingMs: number) => void;
+  /** Moves the playhead without starting or stopping playback. */
+  seek: (recordingMs: number) => void;
+  /** The playhead in recording ms; read it on the element's timeupdate. */
+  position: () => number;
   stop: () => void;
   available: (line: { startMs: number; endMs: number }) => boolean;
+  rate: number;
+  setRate: (rate: number) => void;
+  /** Lesson-clock ms at the recording's start: lesson ms = recording ms + offsetMs. */
+  offsetMs: number;
+  /** The recording's length, once known. */
+  lengthMs: number | null;
 };
+
+export const RECORDING_KEY = "recording";
 
 const PROBE_TIMEOUT_MS = 3000;
 const PROBE_SECONDS = 1e7;
@@ -34,6 +48,8 @@ export function useClipPlayer(audio: AudioRef | null): ClipPlayer {
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [rate, setRate] = useState(1);
+  const [mediaLengthMs, setMediaLengthMs] = useState<number | null>(null);
   const url = audio?.url ?? null;
 
   const cancelFrame = useCallback(() => {
@@ -66,10 +82,15 @@ export function useClipPlayer(audio: AudioRef | null): ClipPlayer {
     let probed = false;
     setStatus("loading");
     setError(null);
+    setMediaLengthMs(null);
 
+    const ready = () => {
+      if (Number.isFinite(element.duration)) setMediaLengthMs(element.duration * 1000);
+      setStatus("ready");
+    };
     const onMetadata = () => {
       if (Number.isFinite(element.duration) || probed) {
-        setStatus("ready");
+        ready();
         return;
       }
       probed = true;
@@ -78,7 +99,7 @@ export function useClipPlayer(audio: AudioRef | null): ClipPlayer {
         element.removeEventListener("durationchange", onResolved);
         element.removeEventListener("seeked", onResolved);
         element.currentTime = 0;
-        setStatus("ready");
+        ready();
       };
       const onResolved = () => {
         if (Number.isFinite(element.duration) || element.currentTime > 0) finish();
@@ -142,19 +163,22 @@ export function useClipPlayer(audio: AudioRef | null): ClipPlayer {
     [offsetMs, durationMs],
   );
 
-  const play = useCallback(
-    (key: string, line: { startMs: number; endMs: number }) => {
+  // A load resets playbackRate to defaultPlaybackRate, so both are set.
+  useEffect(() => {
+    const element = audioRef.current;
+    if (!element) return;
+    element.defaultPlaybackRate = rate;
+    element.playbackRate = rate;
+  }, [rate]);
+
+  const start = useCallback(
+    (key: string, from: number, stopAt: number | null) => {
       const element = audioRef.current;
-      if (!element || status !== "ready") return;
-      const clip = clipWindow(line, { offsetMs, durationMs });
-      setActiveKey(key);
-      if (!clip.available) {
-        stop();
-        return;
-      }
+      if (!element) return;
       cancelFrame();
-      stopAtRef.current = clip.end;
-      element.currentTime = clip.start;
+      setActiveKey(key);
+      stopAtRef.current = stopAt;
+      element.currentTime = from;
       element
         .play()
         .then(() => {
@@ -171,8 +195,52 @@ export function useClipPlayer(audio: AudioRef | null): ClipPlayer {
           setError(cause instanceof Error ? cause.message : "Playback was blocked.");
         });
     },
-    [status, offsetMs, durationMs, stop, cancelFrame, enforceEnd],
+    [cancelFrame, enforceEnd],
   );
 
-  return { audioRef, status, error, playing, activeKey, play, stop, available };
+  const play = useCallback(
+    (key: string, line: { startMs: number; endMs: number }) => {
+      if (status !== "ready") return;
+      const clip = clipWindow(line, { offsetMs, durationMs });
+      if (!clip.available) {
+        setActiveKey(key);
+        stop();
+        return;
+      }
+      start(key, clip.start, clip.end);
+    },
+    [status, offsetMs, durationMs, stop, start],
+  );
+
+  const playFrom = useCallback(
+    (recordingMs: number) => {
+      if (status === "ready") start(RECORDING_KEY, Math.max(0, recordingMs) / 1000, null);
+    },
+    [status, start],
+  );
+
+  const seek = useCallback((recordingMs: number) => {
+    const element = audioRef.current;
+    if (element) element.currentTime = Math.max(0, recordingMs) / 1000;
+  }, []);
+
+  const position = useCallback(() => (audioRef.current?.currentTime ?? 0) * 1000, []);
+
+  return {
+    audioRef,
+    status,
+    error,
+    playing,
+    activeKey,
+    play,
+    playFrom,
+    seek,
+    position,
+    stop,
+    available,
+    rate,
+    setRate,
+    offsetMs,
+    lengthMs: durationMs ?? mediaLengthMs,
+  };
 }
