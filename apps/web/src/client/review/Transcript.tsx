@@ -6,10 +6,17 @@ import { NOTE_TYPES, type Tone } from "../lib/labels";
 import { selectedLineIds, selectionWithin, splitByRanges, trimRange, type TextRange } from "../lib/textRange";
 import type { ClipPlayer } from "../lib/useClipPlayer";
 import { Badge, ErrorText } from "../ui";
+import { CorrectionField, notedText, proposedWording } from "./Correction";
 import type { Span } from "./InterviewPanel";
 
 /** The line a note is being written for, and the words it covers; null covers the whole line. */
-export type Composer = { lineId: string; range: TextRange | null };
+export type Composer = {
+  lineId: string;
+  range: TextRange | null;
+  /** Opens the composer with this type and wording proposed, as the reading tab does for a sentence. */
+  type?: AnnotationType;
+  correction?: string;
+};
 
 type Highlight = TextRange & { tone: Tone | "suggested" };
 
@@ -134,10 +141,10 @@ export function Transcript(props: {
             </div>
             {props.composer?.lineId === line.id && (
               <NoteComposer
-                key={`${props.composer.range?.start}-${props.composer.range?.end}`}
+                key={`${props.composer.range?.start}-${props.composer.range?.end}-${props.composer.correction}`}
                 lessonId={review.lesson.id}
                 line={line}
-                range={props.composer.range}
+                composer={props.composer}
                 onClose={() => props.onCompose(null)}
                 reload={props.reload}
               />
@@ -152,13 +159,16 @@ export function Transcript(props: {
 function NoteComposer(props: {
   lessonId: string;
   line: LineView;
-  range: TextRange | null;
+  composer: Composer;
   onClose: () => void;
   reload: () => Promise<void>;
 }) {
-  const { line, range } = props;
-  const [type, setType] = useState<AnnotationType>("pronunciation");
+  const { line } = props;
+  const { range } = props.composer;
+  const noted = notedText(line, range);
+  const [type, setType] = useState<AnnotationType>(props.composer.type ?? "pronunciation");
   const [note, setNote] = useState("");
+  const [wording, setWording] = useState(props.composer.correction ?? noted);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -171,6 +181,7 @@ function NoteComposer(props: {
         lineId: line.id,
         type,
         note: note.trim(),
+        correction: proposedWording(wording, noted),
         ...(range ? { charStart: range.start, charEnd: range.end } : {}),
       });
       await props.reload();
@@ -188,9 +199,7 @@ function NoteComposer(props: {
 
   return (
     <form className="composer stack-sm" onSubmit={(event) => void save(event)}>
-      <p className="muted">
-        {range ? <>Noting “{line.text.slice(range.start, range.end)}”</> : "Noting the whole line"}
-      </p>
+      <p className="muted">{range ? <>Noting “{noted}”</> : "Noting the whole line"}</p>
       <div className="row wrap" role="radiogroup" aria-label="Note type">
         {ANNOTATION_TYPES.map((option) => (
           <button
@@ -216,6 +225,7 @@ function NoteComposer(props: {
         onChange={(event) => setNote(event.target.value)}
         onKeyDown={onKeyDown}
       />
+      <CorrectionField noted={noted} value={wording} onChange={setWording} />
       <ErrorText>{error}</ErrorText>
       <div className="row">
         <button type="submit" className="button primary" disabled={saving}>

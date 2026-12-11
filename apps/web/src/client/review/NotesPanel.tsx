@@ -9,6 +9,7 @@ import {
 import { api, errorMessage } from "../lib/api";
 import { NOTE_TYPES } from "../lib/labels";
 import { Badge, Empty, ErrorText, MarkedLine } from "../ui";
+import { CorrectionField, noteRange, notedText, proposedWording, WordDiff } from "./Correction";
 
 export function NotesPanel(props: {
   review: Review;
@@ -56,6 +57,8 @@ function NoteRow(props: {
   const [editing, setEditing] = useState(false);
   const [type, setType] = useState<AnnotationType>(note.type);
   const [text, setText] = useState(note.note);
+  const noted = line ? notedText(line, noteRange(note)) : "";
+  const [wording, setWording] = useState(note.correction ?? noted);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const label = NOTE_TYPES[note.type];
@@ -107,12 +110,21 @@ function NoteRow(props: {
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
+          {line && <CorrectionField noted={noted} value={wording} onChange={setWording} />}
           <div className="row">
             <button
               type="button"
               className="button primary"
               disabled={busy}
-              onClick={() => void act(() => api.editNote(note.id, { type, note: text.trim() }))}
+              onClick={() =>
+                void act(() =>
+                  api.editNote(note.id, {
+                    type,
+                    note: text.trim(),
+                    ...(line ? { correction: proposedWording(wording, noted) } : {}),
+                  }),
+                )
+              }
             >
               Save
             </button>
@@ -122,7 +134,15 @@ function NoteRow(props: {
           </div>
         </div>
       ) : (
-        note.note && <p>{note.note}</p>
+        <>
+          {note.correction && (
+            <p>
+              <span className="muted">Better: </span>
+              {line ? <WordDiff from={noted} to={note.correction} /> : note.correction}
+            </p>
+          )}
+          {note.note && <p>{note.note}</p>}
+        </>
       )}
       {note.isOwn && !editing && (
         <div className="row">

@@ -128,7 +128,7 @@ function Recurring({ terms }: { terms: RecurringTerm[] }) {
                         {formatDate(occurrence.lessonStartedAt)}
                       </Link>
                       {occurrence.lineText && <q className="muted"> {occurrence.lineText}</q>}
-                      <p>{occurrence.note}</p>
+                      {occurrence.note && <p>{occurrence.note}</p>}
                     </li>
                   ))}
                 </ul>

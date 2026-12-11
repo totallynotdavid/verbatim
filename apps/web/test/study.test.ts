@@ -40,7 +40,7 @@ describe("notes", () => {
         ...json,
       });
 
-    expect(await note({ note: "   " })).toBe(400);
+    expect(await note({ note: "x".repeat(2001) })).toBe(400);
     expect(await note({ note: "x", charStart: 3 })).toBe(400);
     expect(await note({ note: "x", charStart: 30, charEnd: 40 })).toBe(400);
     expect(await note({ note: "x", lineId: "missing" })).toBe(404);
@@ -116,8 +116,15 @@ describe("retry takes", () => {
     expect(grammarCard.annotation.correction).toBeNull();
 
     expect((await recordRetry(student, grammarCard.id, "durationMs=3000")).status).toBe(400);
-    await tutor.call(`/api/annotations/${grammarId}`, "PATCH", { correction: "I went to the library." });
+    await tutor.call(`/api/annotations/${grammarId}`, "PATCH", {
+      note: "  ",
+      correction: "I went to the library.",
+    });
     expect((await recordRetry(student, grammarCard.id, "durationMs=3000")).status).toBe(201);
+    const corrected = (await student.call<ReviewQueue>("/api/cards/due")).due.find(
+      (card) => card.id === grammarCard.id,
+    )!;
+    expect(corrected.annotation).toMatchObject({ note: "", correction: "I went to the library." });
     expect((await recordRetry(student, cardId, "durationMs=120001")).status).toBe(400);
     expect((await recordRetry(student, cardId, "durationMs=3000", 10_000_001)).status).toBe(413);
     expect((await recordRetry(student, cardId, "durationMs=3000")).status).toBe(201);

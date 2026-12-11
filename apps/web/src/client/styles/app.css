@@ -930,6 +930,18 @@
     color: var(--text);
   }
 
+  .word-diff ins {
+    border-radius: var(--radius-sm);
+    background: var(--label-green-bg);
+    color: var(--label-green-text);
+    text-decoration: none;
+  }
+
+  .word-diff del {
+    color: var(--label-red-text);
+    text-decoration-thickness: 1px;
+  }
+
   .reading-body {
     margin-top: var(--space-2);
     white-space: pre-wrap;

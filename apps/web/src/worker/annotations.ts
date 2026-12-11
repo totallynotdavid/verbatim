@@ -9,9 +9,9 @@ import type { User } from "./users";
 
 export const MAX_NOTE_LENGTH = 2000;
 
+/** The text is optional: the type, the marked words and a correction already say what to practise. */
 export function normalizeNote(note: string): string {
   const trimmed = note.trim();
-  if (trimmed === "") throw new Refused("A note cannot be empty");
   if (trimmed.length > MAX_NOTE_LENGTH) {
     throw new Refused(`A note cannot be longer than ${MAX_NOTE_LENGTH} characters`);
   }

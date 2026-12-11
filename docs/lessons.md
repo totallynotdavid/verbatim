@@ -41,10 +41,19 @@ A note has one of six types, each with its own highlight colour:
   or to the whole line when it has none. Transcript text never changes after it
   is written, so ranges stay valid. A range that covers the whole line is stored
   as no range.
-- A note is at most 2000 characters
-  ([`annotations.ts`](../apps/web/src/worker/annotations.ts)). The routes are
-  `POST /api/lessons/:id/annotations`, `PATCH /api/annotations/:id` (type or
-  text; the anchor never moves) and `DELETE /api/annotations/:id`.
+- A note's text is optional and at most 2000 characters
+  ([`annotations.ts`](../apps/web/src/worker/annotations.ts)). The type, the
+  marked words and a correction can say enough on their own. The routes are
+  `POST /api/lessons/:id/annotations`, `PATCH /api/annotations/:id` (type, text
+  or correction; the anchor never moves) and `DELETE /api/annotations/:id`.
+- **Better wording.** The composer's second field starts as the marked words.
+  Rewriting them proposes a correction of at most 600 characters, and the field
+  shows the change as a word diff: added words green, removed words struck
+  through. Left as is, the note proposes none. The notes panel shows a
+  correction the same way, after "Better:", and its edit form changes it
+  ([`Correction.tsx`](../apps/web/src/client/review/Correction.tsx),
+  [`wordDiff.ts`](../apps/web/src/client/lib/wordDiff.ts)). A retry of a note
+  with a correction is scored against it; see [study-loop.md](study-loop.md).
 - Both people see both people's notes. Only a note's author can edit or delete
   it. Deleting a note deletes its card, retries and their recordings.
 - Every note creates one review card for the student. See

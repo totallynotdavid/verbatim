@@ -161,10 +161,11 @@ the run on, and a late or repeated delivery gets 200 and changes nothing.
 Saving a take sends a `score-retry` job when `OPENPRONOUNCE_URL` is set.
 `scoreRetry` in [`retries.ts`](../apps/web/src/worker/retries.ts) runs it:
 
-1. The expected text is the phrase the student was asked to say. For a note
-   anchored to a range it is that range of the line's text. For a line-level
-   note it is the whole line. A take whose expected text is empty or longer than
-   600 characters is not scored.
+1. The expected text is the phrase the student was asked to say. For a note with
+   a correction it is the correction. Otherwise, for a note anchored to a range
+   it is that range of the line's text, and for a line-level note it is the
+   whole line. A take whose expected text is empty or longer than 600 characters
+   is not scored.
 2. It posts one multipart request to `<OPENPRONOUNCE_URL>/pronunciation` with
    `file` (the take, as `retry.webm`), `expected_text` and `lang=en`, adding
    `Modal-Key` and `Modal-Secret` when both are set.

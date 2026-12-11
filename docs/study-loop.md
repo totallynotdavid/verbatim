@@ -8,16 +8,17 @@ way. Neither page needs the extension.
 ## Reviewing a card
 
 A card shows the note's type, the lesson it came from and who wrote it, the
-flagged line with the marked word range if the note had one, and the note
+flagged line with the marked word range if the note had one, the note's text if
+it has any, and its correction as `Say: "…"`
 ([`Queue.tsx`](../apps/web/src/client/pages/Queue.tsx)).
 
 1. **Play original** plays the clip from that card's lesson recording, with the
    same 250 ms padding as the transcript. `space` plays it again.
-2. On a **pronunciation** or **filler** card, the **Say it again** section
-   offers **Record a take**. The first take opens the browser's microphone
-   prompt. While recording, the button reads `Stop · m:ss`. After it stops,
-   listen to the preview, then **Keep take** or **Discard**. The other four note
-   types show no recorder.
+2. On a **pronunciation** or **filler** card, or any card whose note has a
+   correction, the **Say it again** section offers **Record a take**. The first
+   take opens the browser's microphone prompt. While recording, the button reads
+   `Stop · m:ss`. After it stops, listen to the preview, then **Keep take** or
+   **Discard**. Other cards show no recorder.
 3. Kept takes are listed under the recorder. Both people can play a take. Only
    the person who recorded it can delete it.
 4. Under "How well can you say it now?", grade the card with **Again**,
@@ -90,11 +91,12 @@ the website's own microphone permission, unrelated to the extension's.
   not positive or exceeds 120 seconds, and a card holds at most 20 takes. A take
   is at most 10 MB. Every check runs before the body is read, so a refused take
   stores nothing.
-- **Which notes.** Only `pronunciation` and `filler` notes accept takes.
-  `RETRY_TYPES` in [`@verbatim/contract`](../packages/contract/src/index.ts)
-  lists them. The card hides the recorder for other types, and `checkRetry`
-  refuses the upload. Changing a note's type later leaves its takes listed and
-  playable but offers no new recording.
+- **Which notes.** `pronunciation` and `filler` notes accept takes, and so does
+  any note with a correction. `takesRetry` in
+  [`@verbatim/contract`](../packages/contract/src/index.ts) decides it. The card
+  hides the recorder for other notes, and `checkRetry` refuses the upload.
+  Changing a note's type or removing its correction later leaves its takes
+  listed and playable but offers no new recording.
 - **Playback.** Takes are served from `GET /api/retries/:id/audio`
   ([auth.md](auth.md#recording-audio)).
 - **Scoring.** When a pronunciation worker is configured, each saved take is
