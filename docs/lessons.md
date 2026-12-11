@@ -29,6 +29,19 @@ next to its agenda ([capture.md](capture.md#how-it-works)).
   most 30 items. Both people see every item; only its author edits or removes
   it. The routes are `POST /api/lessons/:id/agenda`, `PATCH /api/agenda/:id` and
   `DELETE /api/agenda/:id`.
+- **Practice takes.** Either person records takes on an item at home
+  ([`practice.ts`](../apps/web/src/worker/practice.ts),
+  [`Takes.tsx`](../apps/web/src/client/review/Takes.tsx)). A topic take is free
+  speech and is not scored. A reading is split by `readingParts` in
+  [`packages/contract`](../packages/contract/src/index.ts) into paragraphs, and
+  a paragraph longer than 600 characters into runs of whole sentences. A take
+  reads one part, and its score is shown under that part
+  ([scoring.md](scoring.md#retry-and-practice-scoring)). A take whose part no
+  longer matches the edited reading is listed under "Takes on an earlier
+  version". `POST /api/agenda/:id/takes?durationMs=&part=` takes the audio as
+  the body, at most 10 MB and 3 minutes, and `part` only for a reading. An item
+  holds at most 50 takes. `DELETE /api/practice/:id` removes a take. Deleting
+  the item or the plan deletes its takes and their audio.
 - **Deleting.** **Delete plan** calls `DELETE /api/lessons/:id`. Only a planned
   lesson can be deleted; any other gets 409.
 

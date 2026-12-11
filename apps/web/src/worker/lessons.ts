@@ -10,6 +10,7 @@ import { agendaOrder } from "./agenda";
 import { batch, type Db } from "./db/client";
 import { agendaItems, annotations, lessons, lines, users } from "./db/schema";
 import { conflict, notFound, Refused } from "./errors";
+import { practiceAudioKeys } from "./practice";
 import { audioTypeOf, putAudio, serveObject } from "./storage";
 
 /** About an hour of compressed speech. */
@@ -105,11 +106,24 @@ export async function renameLesson(
     .where(eq(lessons.id, lesson.id));
 }
 
-/** Drops a plan that will not happen. A recorded lesson is never deleted here. */
-export async function removePlannedLesson(db: Db, user: User, lessonId: string): Promise<void> {
+/**
+ * Drops a plan that will not happen, with the practice takes on its agenda.
+ * A recorded lesson is never deleted here.
+ */
+export async function removePlannedLesson(
+  db: Db,
+  bucket: R2Bucket,
+  user: User,
+  lessonId: string,
+): Promise<void> {
   const lesson = await ownLesson(db, user, lessonId);
   if (lesson.status !== "planned") throw conflict("Only a planned lesson can be deleted");
+  const keys = await practiceAudioKeys(
+    db,
+    db.select({ id: agendaItems.id }).from(agendaItems).where(eq(agendaItems.lessonId, lesson.id)),
+  );
   await db.delete(lessons).where(and(eq(lessons.id, lesson.id), eq(lessons.status, "planned")));
+  if (keys.length > 0) await bucket.delete(keys);
 }
 
 /** The user's lessons, newest first. */

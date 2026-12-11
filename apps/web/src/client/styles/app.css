@@ -701,9 +701,23 @@
     color: var(--text-muted);
   }
 
-  .retries audio {
+  .takes audio {
     width: 100%;
     height: var(--field);
+  }
+
+  .takes .list-row {
+    flex-wrap: wrap;
+  }
+
+  .takes .list-main {
+    flex-basis: 16rem;
+  }
+
+  .reading-part {
+    padding-left: var(--space-3);
+    border-left: 2px solid var(--border-control);
+    line-height: var(--leading);
   }
 
   .model-take audio {

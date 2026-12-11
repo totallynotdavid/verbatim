@@ -100,6 +100,12 @@ export const api = {
   saveRetry: (cardId: string, take: Blob, durationMs: number) =>
     request<RetryView>(`/cards/${cardId}/retries?durationMs=${Math.round(durationMs)}`, "POST", take),
   removeRetry: (id: string) => request<void>(`/retries/${id}`, "DELETE"),
+  savePractice: (itemId: string, take: Blob, durationMs: number, part?: number) => {
+    const query = new URLSearchParams({ durationMs: String(Math.round(durationMs)) });
+    if (part !== undefined) query.set("part", String(part));
+    return request<{ id: string }>(`/agenda/${itemId}/takes?${query}`, "POST", take);
+  },
+  removePractice: (id: string) => request<void>(`/practice/${id}`, "DELETE"),
 
   questions: () => request<Question[]>("/questions"),
   addQuestion: (input: QuestionInput) => request<{ id: string }>("/questions", "POST", input),

@@ -51,6 +51,7 @@ import {
 import { addAgendaItem, removeAgendaItem, updateAgendaItem } from "../agenda";
 import { searchLessons } from "../search";
 import { acceptInvite, createInvite, previewInvite, setRole, setStandingConsent, viewer } from "../pairing";
+import { checkPractice, MAX_PRACTICE_BYTES, removePractice, savePractice, servePractice } from "../practice";
 import { checkRetry, MAX_RETRY_BYTES, removeRetry, saveRetry, serveRetry } from "../retries";
 import { getReview } from "../review";
 import type { Grade } from "../scheduling";
@@ -120,6 +121,10 @@ const schemas = {
   grade: z.object({ grade: z.number().int().min(0).max(5) }),
   retry: z.object({ durationMs: z.coerce.number().positive() }),
   take: z.object({ durationMs: z.coerce.number().positive() }),
+  practice: z.object({
+    durationMs: z.coerce.number().positive(),
+    part: z.coerce.number().int().min(0).optional(),
+  }),
   question: z.object({
     topic: z.enum(TOPICS),
     difficulty: z.enum(DIFFICULTIES),
@@ -201,7 +206,7 @@ api.patch("/lessons/:id", body(schemas.lessonPatch), async (c) => {
 });
 
 api.delete("/lessons/:id", async (c) => {
-  await removePlannedLesson(connect(c.env), c.get("user"), c.req.param("id"));
+  await removePlannedLesson(connect(c.env), c.env.AUDIO, c.get("user"), c.req.param("id"));
   return c.body(null, 204);
 });
 
@@ -215,7 +220,27 @@ api.patch("/agenda/:id", body(schemas.agendaPatch), async (c) => {
 });
 
 api.delete("/agenda/:id", async (c) => {
-  await removeAgendaItem(connect(c.env), c.get("user"), c.req.param("id"));
+  await removeAgendaItem(connect(c.env), c.env.AUDIO, c.get("user"), c.req.param("id"));
+  return c.body(null, 204);
+});
+
+api.post("/agenda/:id/takes", query(schemas.practice), async (c) => {
+  const size = declaredSize(c.req.raw, MAX_PRACTICE_BYTES, "practice take");
+  const { durationMs, part } = c.req.valid("query");
+  const db = connect(c.env);
+  const target = await checkPractice(db, c.get("user"), c.req.param("id"), durationMs, part);
+  return c.json(
+    await savePractice(c.env, db, c.get("user"), target, { request: c.req.raw, size, durationMs }),
+    201,
+  );
+});
+
+api.get("/practice/:id/audio", async (c) =>
+  servePractice(connect(c.env), c.env.AUDIO, c.get("user"), c.req.param("id"), c.req.raw),
+);
+
+api.delete("/practice/:id", async (c) => {
+  await removePractice(connect(c.env), c.env.AUDIO, c.get("user"), c.req.param("id"));
   return c.body(null, 204);
 });
 

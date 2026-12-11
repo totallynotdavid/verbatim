@@ -78,8 +78,8 @@ Every route that touches a lesson checks the user against it with a helper from
 Both members can read everything in a lesson. Both can write notes, and a note
 can be edited or deleted only by its author. Only the lesson's tutor can tag
 interview segments, write rubrics, or run and review the lesson analysis. A
-retry take can be deleted only by whoever recorded it, and a note's model
-recording can be saved or deleted only by the note's author.
+retry take or a practice take can be deleted only by whoever recorded it, and a
+note's model recording can be saved or deleted only by the note's author.
 
 The question bank is outside any lesson. `GET /api/questions` needs only a
 signed-in user, so a student reads the whole bank. Writing a question calls
@@ -89,20 +89,21 @@ The web UI hides controls the API would refuse. The API check is the rule.
 
 ## Recording audio
 
-Recordings live in the R2 bucket bound as `AUDIO` and have no public URL. Three
+Recordings live in the R2 bucket bound as `AUDIO` and have no public URL. Four
 routes stream them after the membership check:
 
 ```text
 GET /api/lessons/<lessonId>/audio
 GET /api/retries/<retryId>/audio
 GET /api/annotations/<annotationId>/model
+GET /api/practice/<takeId>/audio
 ```
 
-Both go through `serveObject` in
+All go through `serveObject` in
 [`storage.ts`](../apps/web/src/worker/storage.ts), which answers `Range`
 requests with 206, sends an `ETag`, and answers a matching conditional request
 with 304. A retry is checked through its review card, a model recording through
-its note's lesson.
+its note's lesson, and a practice take through its agenda item's lesson.
 
 | Status | Cause                                       |
 | ------ | ------------------------------------------- |
@@ -114,7 +115,8 @@ A lesson recording is sent with `Cache-Control: private, no-cache`, because a
 new upload replaces it under the same URL. A retry take never changes and is
 sent with `private, max-age=3600`. A model recording's URL carries its take id,
 which changes when it is re-recorded, so it is sent with
-`private, max-age=86400, immutable`.
+`private, max-age=86400, immutable`. A practice take never changes and is sent
+with the same header.
 
 ## API tokens
 

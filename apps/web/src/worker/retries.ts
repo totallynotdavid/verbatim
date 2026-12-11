@@ -1,10 +1,11 @@
 import { count, eq } from "drizzle-orm";
-import { RETRY_TYPES, takesRetry, type ScoredWord } from "@verbatim/contract";
+import { MAX_SCORED_TEXT_LENGTH, RETRY_TYPES, takesRetry } from "@verbatim/contract";
 import { ownCard, type Card } from "./access";
 import type { Db } from "./db/client";
 import { annotations, cards, lines, retries, retryScores } from "./db/schema";
-import { forbidden, notFound, reason, Refused } from "./errors";
+import { forbidden, notFound, Refused } from "./errors";
 import type { Job } from "./jobs";
+import { readPronunciation } from "./pronounce";
 import { audioTypeOf, putAudio, serveObject } from "./storage";
 import type { User } from "./users";
 
@@ -12,10 +13,6 @@ const MAX_RETRY_MS = 120_000;
 /** Keeps a card's history short enough to compare at a glance. */
 const MAX_RETRIES_PER_CARD = 20;
 export const MAX_RETRY_BYTES = 10_000_000;
-/** Longest phrase sent to OpenPronounce for one take. */
-export const MAX_EXPECTED_TEXT_LENGTH = 600;
-/** Word errors kept on a score. */
-const MAX_SCORED_WORDS = 12;
 
 async function retryableNote(db: Db, card: Card) {
   const annotation = await db.select().from(annotations).where(eq(annotations.id, card.annotationId)).get();
@@ -99,62 +96,8 @@ export function expectedTextFor(
 ): string | null {
   const raw = charStart === null || charEnd === null ? lineText : lineText.slice(charStart, charEnd);
   const text = raw.trim();
-  if (text === "" || text.length > MAX_EXPECTED_TEXT_LENGTH) return null;
+  if (text === "" || text.length > MAX_SCORED_TEXT_LENGTH) return null;
   return text;
-}
-
-/** Word errors from an OpenPronounce reply, most confident first. */
-export function scoredWords(payload: unknown): ScoredWord[] {
-  const errors = (payload as { differences?: { errors?: unknown } } | null)?.differences?.errors;
-  if (!Array.isArray(errors)) return [];
-  return errors
-    .flatMap((entry: Record<string, unknown>) =>
-      typeof entry?.word === "string"
-        ? [
-            {
-              word: entry.word,
-              expected: typeof entry.expected === "string" ? entry.expected : "",
-              heard: typeof entry.actual === "string" ? entry.actual : "",
-              // The phone recognizer may omit confidence.
-              confidence: typeof entry.confidence === "number" ? entry.confidence : 1,
-            },
-          ]
-        : [],
-    )
-    .toSorted((a, b) => b.confidence - a.confidence)
-    .slice(0, MAX_SCORED_WORDS);
-}
-
-/** OpenPronounce is starting or overloaded; the same take can be sent again later. */
-export class Unavailable extends Error {}
-
-async function askOpenPronounce(env: Env, base: string, audio: R2ObjectBody, expectedText: string) {
-  const form = new FormData();
-  // The extension records WebM; the name tells ffmpeg the container.
-  form.append(
-    "file",
-    new Blob([await audio.arrayBuffer()], { type: audio.httpMetadata?.contentType }),
-    "retry.webm",
-  );
-  form.append("expected_text", expectedText);
-  form.append("lang", "en");
-  const headers: Record<string, string> =
-    // OpenPronounce has no auth of its own; Modal's proxy auth guards it.
-    env.OPENPRONOUNCE_KEY && env.OPENPRONOUNCE_SECRET
-      ? { "Modal-Key": env.OPENPRONOUNCE_KEY, "Modal-Secret": env.OPENPRONOUNCE_SECRET }
-      : {};
-  const response = await fetch(`${base.replace(/\/+$/, "")}/pronunciation`, {
-    method: "POST",
-    body: form,
-    headers,
-  }).catch(() => {
-    throw new Unavailable("Could not reach OpenPronounce");
-  });
-  if (response.status === 503) throw new Unavailable("OpenPronounce answered 503");
-  if (!response.ok) {
-    throw new Error(`OpenPronounce answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
-  }
-  return (await response.json()) as unknown;
 }
 
 /**
@@ -186,24 +129,9 @@ export async function scoreRetry(env: Env, db: Db, retryId: string, lastAttempt:
       .onConflictDoNothing();
   }
 
-  const finish = (fields: Partial<typeof retryScores.$inferInsert>) =>
-    db
-      .update(retryScores)
-      .set({ ...fields, completedAt: Date.now() })
-      .where(eq(retryScores.retryId, retryId));
-  try {
-    const audio = await env.AUDIO.get(target.retry.audioKey);
-    if (!audio) throw new Error("That take is no longer stored");
-    const payload = await askOpenPronounce(env, base, audio, expectedText);
-    const detail = (payload ?? {}) as Record<string, unknown>;
-    await finish({
-      status: "complete",
-      score: typeof detail.score === "number" ? detail.score : null,
-      transcript: typeof detail.transcribe === "string" ? detail.transcribe : null,
-      words: scoredWords(payload),
-    });
-  } catch (cause) {
-    if (cause instanceof Unavailable && !lastAttempt) throw cause;
-    await finish({ status: "failed", error: reason(cause, "That take could not be scored") });
-  }
+  const result = await readPronunciation(env, base, target.retry.audioKey, expectedText, lastAttempt);
+  await db
+    .update(retryScores)
+    .set({ ...result, completedAt: Date.now() })
+    .where(eq(retryScores.retryId, retryId));
 }

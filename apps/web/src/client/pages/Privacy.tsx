@@ -60,6 +60,10 @@ export function PrivacyPage() {
             <li>The notes the tutor writes on the lesson, and the interview questions and scores.</li>
             <li>A recording the author of a note makes of how its words should sound.</li>
             <li>The takes the student records to practise a line, and their pronunciation scores.</li>
+            <li>
+              The takes either of you records to practise a topic or reading of a lesson plan, and the scores
+              of reading takes.
+            </li>
           </ul>
           <p>Only the tutor and the student of a pair can open its lessons, recordings and notes.</p>
 
@@ -95,7 +99,7 @@ export function PrivacyPage() {
               WhisperX. Replicate fetches the audio through a link that works only while that analysis runs.
             </li>
             <li>
-              To score a practice take, Verbatim sends the take and the words of its line to an OpenPronounce
+              To score a practice take, Verbatim sends the take and the words it reads to an OpenPronounce
               service on Modal.
             </li>
             <li>Neither Replicate nor Modal gets your name or email address.</li>

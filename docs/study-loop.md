@@ -102,7 +102,7 @@ the website's own microphone permission, unrelated to the extension's.
 - **Playback.** Takes are served from `GET /api/retries/:id/audio`
   ([auth.md](auth.md#recording-audio)).
 - **Scoring.** When a pronunciation worker is configured, each saved take is
-  scored. See [scoring.md](scoring.md#retry-scoring).
+  scored. See [scoring.md](scoring.md#retry-and-practice-scoring).
 
 ## Trends
 

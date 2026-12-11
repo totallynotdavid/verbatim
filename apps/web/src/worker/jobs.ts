@@ -1,5 +1,7 @@
 import { connect } from "./db/client";
-import { scoreRetry, Unavailable } from "./retries";
+import { scorePractice } from "./practice";
+import { Unavailable } from "./pronounce";
+import { scoreRetry } from "./retries";
 import { cancelPrediction, expireRun, submitRun } from "./scoring";
 
 /** Work the Worker queues for itself on verbatim-jobs. */
@@ -7,7 +9,8 @@ export type Job =
   | { kind: "submit-run"; runId: string; origin: string }
   | { kind: "expire-run"; runId: string }
   | { kind: "cancel-prediction"; predictionId: string }
-  | { kind: "score-retry"; retryId: string };
+  | { kind: "score-retry"; retryId: string }
+  | { kind: "score-practice"; takeId: string };
 
 /** Matches max_retries in wrangler.jsonc. */
 const MAX_ATTEMPTS = 10;
@@ -25,6 +28,8 @@ async function run(env: Env, job: Job, attempts: number): Promise<void> {
       return cancelPrediction(env, job.predictionId);
     case "score-retry":
       return scoreRetry(env, db, job.retryId, attempts >= MAX_ATTEMPTS);
+    case "score-practice":
+      return scorePractice(env, db, job.takeId, attempts >= MAX_ATTEMPTS);
   }
 }
 

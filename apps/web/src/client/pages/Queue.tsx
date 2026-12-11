@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { takesRetry, type DueCard, type Me, type RetryView } from "@verbatim/contract";
+import { takesRetry, type DueCard, type Me } from "@verbatim/contract";
 import { api, errorMessage } from "../lib/api";
-import { formatDate, formatDueIn, formatDuration } from "../lib/format";
-import { GRADES, NOTE_TYPES, scoreTone } from "../lib/labels";
+import { formatDate, formatDueIn } from "../lib/format";
+import { GRADES, NOTE_TYPES } from "../lib/labels";
 import { useClipPlayer } from "../lib/useClipPlayer";
 import { useKeys } from "../lib/useKeys";
-import { useMicRecorder } from "../lib/useMicRecorder";
 import { usePoll, useResource } from "../lib/useResource";
+import { isScoring, TakeRecorder, TakeRow } from "../review/Takes";
 import { Badge, Empty, ErrorText, Link, MarkedLine, PageHeader, Pending } from "../ui";
 
 const SCORING_POLL_MS = 4000;
@@ -16,7 +16,7 @@ export function QueuePage({ me }: { me: Me }) {
   const queue = useResource(api.queue);
   const [done, setDone] = useState(0);
   const card = queue.data?.due[0] ?? null;
-  const scoring = card?.retries.some((retry) => retry.score?.status === "scoring") ?? false;
+  const scoring = card ? isScoring(card.retries) : false;
   usePoll(queue.reload, scoring ? SCORING_POLL_MS : null);
 
   if (!queue.data) {
@@ -189,116 +189,33 @@ function Retries({
   canRecord: boolean;
   reload: () => Promise<void>;
 }) {
-  const recorder = useMicRecorder();
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const take = recorder.take;
-
-  const keep = async () => {
-    if (!take) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await api.saveRetry(card.id, take.blob, take.durationMs);
-      recorder.discard();
-      await reload();
-    } catch (cause) {
-      setError(errorMessage(cause));
-    }
-    setSaving(false);
-  };
-
   return (
-    <section className="stack-sm retries">
+    <section className="stack-sm takes">
       <h2>Say it again</h2>
-      {!canRecord ? null : !recorder.supported ? (
-        <p className="muted">This browser cannot record from the microphone.</p>
-      ) : take ? (
-        <div className="row wrap">
-          <audio src={take.url} controls />
-          <button type="button" className="button primary" disabled={saving} onClick={() => void keep()}>
-            Keep take
-          </button>
-          <button type="button" className="button quiet" disabled={saving} onClick={recorder.discard}>
-            Discard
-          </button>
-        </div>
-      ) : (
-        <div className="row">
-          <button
-            type="button"
-            className="button"
-            data-recording={recorder.recording || undefined}
-            onClick={recorder.recording ? recorder.stop : recorder.start}
-          >
-            {recorder.recording ? `Stop · ${formatDuration(recorder.elapsedMs)}` : "Record a take"}
-          </button>
-        </div>
+      {canRecord && (
+        <TakeRecorder
+          label="Record a take"
+          save={async (blob, durationMs) => {
+            await api.saveRetry(card.id, blob, durationMs);
+            await reload();
+          }}
+        />
       )}
-      <ErrorText>{recorder.error ?? error}</ErrorText>
       {card.retries.length > 0 && (
         <ul className="list">
           {card.retries.map((retry) => (
-            <RetryRow key={retry.id} retry={retry} canDelete={retry.recordedBy === me.id} reload={reload} />
+            <TakeRow
+              key={retry.id}
+              take={retry}
+              canDelete={retry.recordedBy === me.id}
+              remove={async () => {
+                await api.removeRetry(retry.id);
+                await reload();
+              }}
+            />
           ))}
         </ul>
       )}
     </section>
-  );
-}
-
-function RetryRow({
-  retry,
-  canDelete,
-  reload,
-}: {
-  retry: RetryView;
-  canDelete: boolean;
-  reload: () => Promise<void>;
-}) {
-  const [error, setError] = useState<string | null>(null);
-  const score = retry.score;
-
-  const remove = async () => {
-    try {
-      await api.removeRetry(retry.id);
-      await reload();
-    } catch (cause) {
-      setError(errorMessage(cause));
-    }
-  };
-
-  return (
-    <li className="list-row align-start">
-      <span className="list-main">
-        <audio src={retry.url} controls preload="none" />
-        {score?.status === "scoring" && <span className="muted">Scoring the take…</span>}
-        {score?.status === "failed" && <ErrorText>{score.error ?? "Scoring failed."}</ErrorText>}
-        {score?.status === "complete" && score.transcript && (
-          <span className="muted">Heard: {score.transcript}</span>
-        )}
-        {score?.status === "complete" && score.words.length > 0 && (
-          <span className="misses">
-            {score.words.map((word, index) => (
-              <span key={index} className="miss">
-                {word.expected} → {word.heard || "nothing"}
-              </span>
-            ))}
-          </span>
-        )}
-        <ErrorText>{error}</ErrorText>
-      </span>
-      <span className="row">
-        {score?.status === "complete" && score.score !== null && (
-          <Badge tone={scoreTone(score.score)}>{Math.round(score.score)}</Badge>
-        )}
-        <span className="muted">{formatDuration(retry.durationMs)}</span>
-        {canDelete && (
-          <button type="button" className="button quiet danger" onClick={() => void remove()}>
-            Delete
-          </button>
-        )}
-      </span>
-    </li>
   );
 }

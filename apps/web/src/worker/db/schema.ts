@@ -221,6 +221,34 @@ export const retryScores = sqliteTable("retry_scores", {
   completedAt: integer("completed_at"),
 });
 
+/** A take recorded at home on an agenda item, with OpenPronounce's reading of it. */
+export const practiceTakes = sqliteTable(
+  "practice_takes",
+  {
+    id: text().primaryKey(),
+    agendaItemId: text("agenda_item_id")
+      .notNull()
+      .references(() => agendaItems.id, { onDelete: "cascade" }),
+    /** The reading part as it read when the take was saved; null for a topic. */
+    expectedText: text("expected_text"),
+    audioKey: text("audio_key").notNull(),
+    audioType: text("audio_type").notNull(),
+    recordedBy: text("recorded_by")
+      .notNull()
+      .references(() => users.id),
+    durationMs: integer("duration_ms").notNull(),
+    createdAt: integer("created_at").notNull(),
+    /** Null when the take is not scored. */
+    scoreStatus: text("score_status").$type<ScoreStatus>(),
+    score: real(),
+    transcript: text(),
+    words: text({ mode: "json" }).$type<ScoredWord[]>(),
+    error: text(),
+    scoredAt: integer("scored_at"),
+  },
+  (table) => [index("practice_takes_item").on(table.agendaItemId)],
+);
+
 export const questions = sqliteTable("questions", {
   id: text().primaryKey(),
   topic: text().$type<Topic>().notNull(),

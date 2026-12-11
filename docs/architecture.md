@@ -53,8 +53,8 @@ A feature module throws `Refused`
 `index.ts` turns it into `{ "error": message }`.
 
 The queue handler, `handleJobs` in [`jobs.ts`](../apps/web/src/worker/jobs.ts),
-runs four jobs: `submit-run`, `expire-run`, `cancel-prediction` and
-`score-retry`.
+runs five jobs: `submit-run`, `expire-run`, `cancel-prediction`, `score-retry`
+and `score-practice`.
 
 ## Worker modules
 
@@ -71,6 +71,8 @@ runs four jobs: `submit-run`, `expire-run`, `cancel-prediction` and
 | [`annotations.ts`](../apps/web/src/worker/annotations.ts)                                                                                         | Note writes and their review cards.                                        |
 | [`cards.ts`](../apps/web/src/worker/cards.ts), [`scheduling.ts`](../apps/web/src/worker/scheduling.ts)                                            | The study queue and SM-2.                                                  |
 | [`retries.ts`](../apps/web/src/worker/retries.ts)                                                                                                 | Retry takes and their OpenPronounce score.                                 |
+| [`practice.ts`](../apps/web/src/worker/practice.ts)                                                                                               | Practice takes on agenda items and their score.                            |
+| [`pronounce.ts`](../apps/web/src/worker/pronounce.ts)                                                                                             | The OpenPronounce request both kinds of take use.                          |
 | [`interview.ts`](../apps/web/src/worker/interview.ts)                                                                                             | The question bank, answer segments and rubrics.                            |
 | [`scoring.ts`](../apps/web/src/worker/scoring.ts)                                                                                                 | Lesson analysis runs, flagging words, suggestions.                         |
 | [`trends.ts`](../apps/web/src/worker/trends.ts)                                                                                                   | Aggregates across the viewer's lessons.                                    |
@@ -86,7 +88,7 @@ Migrations in `apps/web/drizzle/` are generated from it.
 ```text
 users ─┬─ partner_id ─▶ users
        ├─▶ api_tokens
-       └─ tutor_id / student_id ─▶ lessons ─┬─▶ agenda_items
+       └─ tutor_id / student_id ─▶ lessons ─┬─▶ agenda_items ─▶ practice_takes
                                             ├─▶ lines
                                             ├─▶ annotations ─▶ cards ─▶ retries ─▶ retry_scores
                                             ├─▶ segments ─▶ questions
@@ -100,6 +102,7 @@ users ─┬─ partner_id ─▶ users
 | `api_tokens`     | An extension token: its name, SHA-256 and last use.                                                                                                                                                   |
 | `lessons`        | One lesson: tutor, student, an optional `title`, times, `status` (`planned` before it records), the recording (`audio_key`, duration, offset) and both consent values as they were at the start.      |
 | `agenda_items`   | A topic or reading on a lesson: `kind`, the topic or reading title, the passage, and `author_id`.                                                                                                     |
+| `practice_takes` | A take on an agenda item: its R2 key, duration, `recorded_by`, the reading part it reads, and its OpenPronounce result.                                                                               |
 | `lines`          | One caption line: text, `start_ms`, `end_ms`, `ord`, and the speaker. Text and `ord` never change.                                                                                                    |
 | `annotations`    | A note on a line: `type`, an optional character range, the text, an optional `correction`, `author_id`, `source` (`tutor` or `auto`), and the author's model recording (`model_audio_key`, duration). |
 | `cards`          | SM-2 state for one note, in the student's queue.                                                                                                                                                      |

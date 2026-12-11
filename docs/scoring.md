@@ -3,10 +3,10 @@
 Two optional services add pronunciation feedback. Without them the rest of
 Verbatim works unchanged.
 
-| Service                                                     | Input                    | Output                                |
-| ----------------------------------------------------------- | ------------------------ | ------------------------------------- |
-| WhisperX on [Replicate](https://replicate.com)              | A whole lesson recording | Draft notes for the tutor to confirm. |
-| [OpenPronounce](https://github.com/Halleck45/OpenPronounce) | One saved retry take     | A read-only score on the take.        |
+| Service                                                     | Input                      | Output                                |
+| ----------------------------------------------------------- | -------------------------- | ------------------------------------- |
+| WhisperX on [Replicate](https://replicate.com)              | A whole lesson recording   | Draft notes for the tutor to confirm. |
+| [OpenPronounce](https://github.com/Halleck45/OpenPronounce) | One retry or practice take | A read-only score on the take.        |
 
 ## Setup
 
@@ -156,29 +156,34 @@ Webhook delivery can repeat and the expiry job can race it. `moveRun` changes a
 run's status only from the states it expects, so only the first delivery moves
 the run on, and a late or repeated delivery gets 200 and changes nothing.
 
-## Retry scoring
+## Retry and practice scoring
 
-Saving a take sends a `score-retry` job when `OPENPRONOUNCE_URL` is set.
-`scoreRetry` in [`retries.ts`](../apps/web/src/worker/retries.ts) runs it:
+Saving a take sends a job when `OPENPRONOUNCE_URL` is set: `score-retry` for a
+retry, run by `scoreRetry` in [`retries.ts`](../apps/web/src/worker/retries.ts),
+and `score-practice` for a practice take on a reading, run by `scorePractice` in
+[`practice.ts`](../apps/web/src/worker/practice.ts).
 
-1. The expected text is the phrase the student was asked to say. For a note with
-   a correction it is the correction. Otherwise, for a note anchored to a range
-   it is that range of the line's text, and for a line-level note it is the
-   whole line. A take whose expected text is empty or longer than 600 characters
-   is not scored.
-2. It posts one multipart request to `<OPENPRONOUNCE_URL>/pronunciation` with
-   `file` (the take, as `retry.webm`), `expected_text` and `lang=en`, adding
+1. The expected text is what the student was asked to say. For a retry on a note
+   with a correction it is the correction. Otherwise, for a note anchored to a
+   range it is that range of the line's text, and for a line-level note it is
+   the whole line. For a practice take it is the reading part it reads. A take
+   whose expected text is empty or longer than 600 characters is not scored, and
+   neither is a take on a topic.
+2. `readPronunciation` in [`pronounce.ts`](../apps/web/src/worker/pronounce.ts)
+   posts one multipart request to `<OPENPRONOUNCE_URL>/pronunciation` with
+   `file` (the take, as `take.webm`), `expected_text` and `lang=en`, adding
    `Modal-Key` and `Modal-Secret` when both are set.
-3. The `retry_scores` row (`scoring`, then `complete` or `failed`) keeps the
-   `score`, what the recognizer heard (`transcript`), the expected text, and up
-   to 12 word errors with expected and heard phonemes, highest confidence first.
-   The full response is not stored.
+3. The `retry_scores` row, or the `practice_takes` row itself (`scoring`, then
+   `complete` or `failed`), keeps the `score`, what the recognizer heard
+   (`transcript`), the expected text, and up to 12 word errors with expected and
+   heard phonemes, highest confidence first. The full response is not stored.
 
 When OpenPronounce is starting or overloaded, the job retries after 30 seconds.
 Any other error retries at once. After 10 attempts the error is recorded on the
-take. The score does not feed the SM-2 grade. Deleting a take deletes its score,
-and deleting its note deletes both.
+take. The score does not feed the SM-2 grade. Deleting a take deletes its score.
+Deleting a note deletes its retries, and deleting an agenda item or a plan
+deletes its practice takes.
 
-Only retry takes are sent to OpenPronounce, never a lesson recording: the server
-loads the whole waveform and runs unchunked inference, so it needs phrase-length
+Only takes are sent to OpenPronounce, never a lesson recording: the server loads
+the whole waveform and runs unchunked inference, so it needs phrase-length
 audio.

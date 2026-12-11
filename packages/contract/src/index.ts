@@ -31,11 +31,56 @@ export type AnnotationSource = "tutor" | "auto";
 /** These notes ask the student to say the words again even without a correction. */
 export const RETRY_TYPES: readonly AnnotationType[] = ["pronunciation", "filler"];
 
+/** Longest text OpenPronounce scores against one take. */
+export const MAX_SCORED_TEXT_LENGTH = 600;
+
 /** A correction is a phrase the student says in one take, so it stays short. */
-export const MAX_CORRECTION_LENGTH = 600;
+export const MAX_CORRECTION_LENGTH = MAX_SCORED_TEXT_LENGTH;
 
 /** A model take says one note's words, so the recorder stops itself at this length. */
 export const MAX_MODEL_TAKE_MS = 30_000;
+
+/** A practice take reads one part of a reading or talks about a topic. */
+export const MAX_PRACTICE_MS = 180_000;
+
+/** Joins pieces with spaces into runs no longer than the limit; a longer piece stays whole. */
+function pack(pieces: string[], limit: number): string[] {
+  const runs: string[] = [];
+  let current = "";
+  for (const piece of pieces) {
+    const joined = current === "" ? piece : `${current} ${piece}`;
+    if (joined.length <= limit) {
+      current = joined;
+    } else {
+      if (current !== "") runs.push(current);
+      current = piece;
+    }
+  }
+  if (current !== "") runs.push(current);
+  return runs;
+}
+
+function fitted(text: string, split: (text: string) => string[]): string[] {
+  return text.length <= MAX_SCORED_TEXT_LENGTH ? [text] : pack(split(text), MAX_SCORED_TEXT_LENGTH);
+}
+
+const sentencesOf = (text: string): string[] =>
+  (text.match(/[^.!?]+(?:[.!?]+["'”’)\]]*|$)/gu) ?? [text])
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence !== "")
+    .flatMap((sentence) => fitted(sentence, (long) => long.split(" ")));
+
+/**
+ * A reading in the parts a student records one at a time: its paragraphs, with
+ * a paragraph too long to score packed into runs of whole sentences.
+ */
+export function readingParts(body: string): string[] {
+  return body
+    .split(/\n\s*\n/u)
+    .map((paragraph) => paragraph.replaceAll(/\s+/gu, " ").trim())
+    .filter((paragraph) => paragraph !== "")
+    .flatMap((paragraph) => fitted(paragraph, sentencesOf));
+}
 
 /** A note asks for a recorded take when it is about sound, or when it proposes wording to say. */
 export const takesRetry = (note: { type: AnnotationType; correction: string | null }) =>
@@ -228,6 +273,20 @@ export type AgendaItemView = {
   authorName: string | null;
   isOwn: boolean;
   createdAt: number;
+  takes: PracticeTakeView[];
+};
+
+/** A take recorded at home on an agenda item, oldest first. */
+export type PracticeTakeView = {
+  id: string;
+  url: string;
+  /** The reading part the take reads; null for a topic. */
+  expectedText: string | null;
+  durationMs: number;
+  recordedBy: string;
+  createdAt: number;
+  /** Null for a topic take, or when no scorer is configured. */
+  score: ScoreView | null;
 };
 
 export type Review = {

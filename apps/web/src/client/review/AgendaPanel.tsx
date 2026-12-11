@@ -1,13 +1,17 @@
 import { useState } from "react";
 import {
+  MAX_PRACTICE_MS,
   MAX_READING_LENGTH,
   MAX_TOPIC_LENGTH,
+  readingParts,
   type AgendaItemView,
   type AgendaKind,
+  type PracticeTakeView,
   type Review,
 } from "@verbatim/contract";
 import { api, errorMessage } from "../lib/api";
 import { Badge, Empty, ErrorText } from "../ui";
+import { TakeRecorder, TakeRow } from "./Takes";
 
 /** Topics and readings either side adds before, during or after the lesson. */
 export function AgendaPanel(props: { review: Review; reload: () => Promise<void> }) {
@@ -17,14 +21,14 @@ export function AgendaPanel(props: { review: Review; reload: () => Promise<void>
       {review.agenda.length === 0 ? (
         <Empty title="Nothing planned">
           <p className="muted">
-            Add a topic to talk about, or a reading the student reads aloud. The Reading tab then shows how
-            the reading came out.
+            Add a topic to talk about, or a reading the student reads aloud. The student can practise each one
+            at home with a recording, and the Reading tab shows how the reading came out in the lesson.
           </p>
         </Empty>
       ) : (
         <ul className="list">
           {review.agenda.map((item) => (
-            <AgendaRow key={item.id} item={item} reload={props.reload} />
+            <AgendaRow key={item.id} item={item} viewerId={review.lesson.viewerId} reload={props.reload} />
           ))}
         </ul>
       )}
@@ -53,7 +57,15 @@ function useAction(reload: () => Promise<void>) {
   return { busy, error, act };
 }
 
-function AgendaRow({ item, reload }: { item: AgendaItemView; reload: () => Promise<void> }) {
+function AgendaRow({
+  item,
+  viewerId,
+  reload,
+}: {
+  item: AgendaItemView;
+  viewerId: string;
+  reload: () => Promise<void>;
+}) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(item.text);
   const [body, setBody] = useState(item.body ?? "");
@@ -77,11 +89,15 @@ function AgendaRow({ item, reload }: { item: AgendaItemView; reload: () => Promi
         <details>
           <summary>
             <strong>{item.text}</strong>
+            {item.takes.length > 0 && <span className="muted"> · {takeCount(item.takes.length)}</span>}
           </summary>
-          <p className="reading-body">{item.body}</p>
+          <ReadingPractice item={item} viewerId={viewerId} reload={reload} />
         </details>
       ) : (
-        <p>{item.text}</p>
+        <>
+          <p>{item.text}</p>
+          <TopicPractice item={item} viewerId={viewerId} reload={reload} />
+        </>
       )}
       {item.isOwn && (
         <div className="row">
@@ -121,6 +137,85 @@ function AgendaRow({ item, reload }: { item: AgendaItemView; reload: () => Promi
       )}
       <ErrorText>{error}</ErrorText>
     </li>
+  );
+}
+
+const takeCount = (count: number) => (count === 1 ? "1 take" : `${count} takes`);
+
+type PracticeProps = { item: AgendaItemView; viewerId: string; reload: () => Promise<void> };
+
+/**
+ * Each part of the reading with its own recorder, since each take is scored
+ * against one part. Takes on text the item no longer holds stay listed apart.
+ */
+function ReadingPractice({ item, viewerId, reload }: PracticeProps) {
+  const parts = readingParts(item.body ?? "");
+  const earlier = item.takes.filter(
+    (take) => take.expectedText !== null && !parts.includes(take.expectedText),
+  );
+  return (
+    <div className="stack-sm takes">
+      {parts.map((part, index) => (
+        <section key={index} className="stack-sm">
+          <p className="reading-part">{part}</p>
+          <TakeRecorder
+            label={parts.length === 1 ? "Record yourself reading it" : "Record this part"}
+            maxMs={MAX_PRACTICE_MS}
+            save={async (blob, durationMs) => {
+              await api.savePractice(item.id, blob, durationMs, index);
+              await reload();
+            }}
+          />
+          <PracticeTakes
+            takes={item.takes.filter((take) => take.expectedText === part)}
+            viewerId={viewerId}
+            reload={reload}
+          />
+        </section>
+      ))}
+      {earlier.length > 0 && (
+        <section className="stack-sm">
+          <h3 className="muted">Takes on an earlier version</h3>
+          <PracticeTakes takes={earlier} viewerId={viewerId} reload={reload} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** A topic take is free speech, so it is kept for listening and never scored. */
+function TopicPractice({ item, viewerId, reload }: PracticeProps) {
+  return (
+    <div className="stack-sm takes">
+      <TakeRecorder
+        label="Record yourself talking about it"
+        maxMs={MAX_PRACTICE_MS}
+        save={async (blob, durationMs) => {
+          await api.savePractice(item.id, blob, durationMs);
+          await reload();
+        }}
+      />
+      <PracticeTakes takes={item.takes} viewerId={viewerId} reload={reload} />
+    </div>
+  );
+}
+
+function PracticeTakes(props: { takes: PracticeTakeView[]; viewerId: string; reload: () => Promise<void> }) {
+  if (props.takes.length === 0) return null;
+  return (
+    <ul className="list">
+      {props.takes.map((take) => (
+        <TakeRow
+          key={take.id}
+          take={take}
+          canDelete={take.recordedBy === props.viewerId}
+          remove={async () => {
+            await api.removePractice(take.id);
+            await props.reload();
+          }}
+        />
+      ))}
+    </ul>
   );
 }
 

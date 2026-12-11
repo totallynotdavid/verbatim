@@ -1,6 +1,12 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
-import type { Review, ReviewQueue, Trends } from "@verbatim/contract";
+import {
+  MAX_SCORED_TEXT_LENGTH,
+  readingParts,
+  type Review,
+  type ReviewQueue,
+  type Trends,
+} from "@verbatim/contract";
 import { audioBytes, pair, recordedLesson, runJob, type Client } from "./helpers";
 
 const DAY = 86_400_000;
@@ -303,5 +309,102 @@ describe("trends", () => {
         types: ["pronunciation"],
       }),
     ]);
+  });
+});
+
+const recordPractice = (client: Client, itemId: string, query: string, bytes = 512) =>
+  client.send(`/api/agenda/${itemId}/takes?${query}`, {
+    method: "POST",
+    raw: { body: audioBytes(bytes), type: "audio/webm;codecs=opus" },
+  });
+const idOf = async (res: Response) => ((await res.json()) as { id: string }).id;
+
+describe("practice takes", () => {
+  it("splits a reading into paragraphs, and a long paragraph into whole sentences under the score limit", () => {
+    const sentence = `${"word ".repeat(39)}end.`;
+    const long = Array.from({ length: 5 }, () => sentence).join(" ");
+    const parts = readingParts(`First paragraph.\n\n  ${long}  \n\n\n`);
+    expect(parts[0]).toBe("First paragraph.");
+    expect(parts.slice(1).join(" ")).toBe(long);
+    expect(parts.length).toBeGreaterThan(2);
+    for (const part of parts.slice(1)) {
+      expect(part.length).toBeLessThanOrEqual(MAX_SCORED_TEXT_LENGTH);
+      expect(part.endsWith("end.")).toBe(true);
+    }
+  });
+
+  it("records a take on one part of a planned reading, scores it, and deletes its audio with the plan", async () => {
+    const { tutor, student } = await pair();
+    const { id: lessonId } = await student.call<{ id: string }>("/api/lessons/plan", "POST", {});
+    const { id: readingId } = await tutor.call<{ id: string }>(`/api/lessons/${lessonId}/agenda`, "POST", {
+      kind: "reading",
+      text: "Peru",
+      body: "Peru is in South America.\n\nLima is its capital.",
+    });
+    const { id: topicId } = await tutor.call<{ id: string }>(`/api/lessons/${lessonId}/agenda`, "POST", {
+      kind: "topic",
+      text: "Your last trip",
+    });
+
+    const refused = [
+      [readingId, "durationMs=3000", 512, 400],
+      [readingId, "durationMs=3000&part=2", 512, 400],
+      [topicId, "durationMs=3000&part=0", 512, 400],
+      [readingId, "durationMs=180001&part=1", 512, 400],
+      [readingId, "durationMs=3000&part=1", 10_000_001, 413],
+    ] as const;
+    for (const [itemId, query, bytes, status] of refused)
+      expect([query, (await recordPractice(student, itemId, query, bytes)).status]).toEqual([query, status]);
+
+    const sent: unknown[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo, init?: RequestInit) => {
+      sent.push((await new Request(input, init).formData()).get("expected_text"));
+      return Response.json({
+        score: 0.7,
+        transcribe: "lima is its capital",
+        differences: {
+          errors: [{ word: "capital", expected: "kæpɪtəl", actual: "kapital", confidence: 0.8 }],
+        },
+      });
+    });
+    const readingTake = await idOf(await recordPractice(student, readingId, "durationMs=3000&part=1"));
+    const topicTake = await idOf(await recordPractice(student, topicId, "durationMs=60000"));
+    const agenda = async () => (await tutor.call<Review>(`/api/lessons/${lessonId}`)).agenda;
+    expect((await agenda())[0]!.takes).toEqual([
+      expect.objectContaining({
+        id: readingTake,
+        url: `/api/practice/${readingTake}/audio`,
+        expectedText: "Lima is its capital.",
+        recordedBy: student.id,
+        score: expect.objectContaining({ status: "scoring", expectedText: "Lima is its capital." }),
+      }),
+    ]);
+
+    expect(await runJob({ kind: "score-practice", takeId: readingTake })).toEqual({
+      acked: true,
+      retryDelay: undefined,
+    });
+    expect(sent).toEqual(["Lima is its capital."]);
+    const [reading, topic] = await agenda();
+    expect(reading!.takes[0]!.score).toEqual({
+      status: "complete",
+      expectedText: "Lima is its capital.",
+      score: 0.7,
+      transcript: "lima is its capital",
+      words: [{ word: "capital", expected: "kæpɪtəl", heard: "kapital", confidence: 0.8 }],
+      error: null,
+    });
+    expect(topic!.takes).toEqual([
+      expect.objectContaining({ id: topicTake, expectedText: null, durationMs: 60000, score: null }),
+    ]);
+
+    expect((await tutor.send(`/api/practice/${topicTake}/audio`)).status).toBe(200);
+    expect(await tutor.status(`/api/practice/${topicTake}`, "DELETE")).toBe(403);
+    expect(await student.status(`/api/practice/${topicTake}`, "DELETE")).toBe(204);
+    expect(await env.AUDIO.get(`practice/${topicTake}`)).toBeNull();
+    expect(await env.AUDIO.get(`practice/${readingTake}`)).not.toBeNull();
+
+    await tutor.call(`/api/lessons/${lessonId}`, "DELETE");
+    expect(await env.AUDIO.get(`practice/${readingTake}`)).toBeNull();
   });
 });

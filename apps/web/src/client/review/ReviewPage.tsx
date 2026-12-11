@@ -14,6 +14,7 @@ import { NotesPanel } from "./NotesPanel";
 import { PlayerBar } from "./PlayerBar";
 import { ReadingPanel } from "./ReadingPanel";
 import { SuggestionsPanel } from "./SuggestionsPanel";
+import { isScoring } from "./Takes";
 import { Transcript, type Composer } from "./Transcript";
 
 const POLL_MS = 4000;
@@ -26,7 +27,8 @@ export function ReviewPage({ lessonId }: { lessonId: string }) {
     data !== null &&
     (data.lesson.status === "recording" ||
       data.lesson.status === "processing" ||
-      (run !== null && isRunActive(run.status)));
+      (run !== null && isRunActive(run.status)) ||
+      data.agenda.some((item) => isScoring(item.takes)));
   usePoll(review.reload, waiting ? POLL_MS : null);
 
   if (!data) {
@@ -67,8 +69,8 @@ function PlannedLesson({ review, reload }: { review: Review; reload: () => Promi
       </PageHeader>
       <TitleEditor review={review} reload={reload} />
       <p className="notice">
-        Start the extension in your next Meet call and it records into this plan. Both of you can add topics
-        and readings until then, and after.
+        Start the extension in your next Meet call and it records into this plan. Until then, both of you can
+        add topics and readings, and record yourselves practising each one.
       </p>
       <AgendaPanel review={review} reload={reload} />
       <div className="row">
