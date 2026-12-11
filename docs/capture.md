@@ -113,7 +113,7 @@ client, run `bun run build` in `apps/extension` and reload the extension in
 
 `bun run zip` in `apps/extension` builds the store package
 `.output/verbatim-capture-<version>-chrome.zip`. CI builds the same file on
-every push and keeps it as the `verbatim-capture-chrome` artifact. The store
+every push and attaches it to the run as an artifact of that name. The store
 package differs from `bun run build` in two ways:
 
 - Its manifest has no `key`. The store refuses a package that carries one and
